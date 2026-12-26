@@ -32,7 +32,8 @@ A rule has these lines, in this order. Only the first is always needed.
 
 - Particles on a line are separated by spaces; values inside a particle, by commas.
 - `consume` and `keep` lines can be repeated and mixed. They bind from left to right and top to bottom,
-  each taking the first free particle that fits.
+  each taking the first free particle that fits. If a later one then finds nothing, the enzyme goes back and
+  tries other particles, so it reacts if any combination in its surroundings fits.
 - For several outcomes, repeat `when` and `emit`. The first true `when` is used and the rest are ignored.
   A `when` with no `emit` just consumes.
 - `#` starts a comment. Line breaks and indentation don't matter.
@@ -82,7 +83,7 @@ function names.
 
 ## A reaction is all or nothing
 
-A reaction **fails** if a pattern finds nothing to bind, no `when` is true, or a step makes no sense:
+A reaction **fails** if no combination of free particles fits its patterns, no `when` is true, or a step makes no sense:
 dividing by zero, adding a particle to a number, or an integer that doesn't fit in 64 bits. A failed
 reaction changes nothing and releases everything it had bound.
 

@@ -44,14 +44,19 @@ Unknown settings, wrong types and mistakes in particles or patterns are reported
 ## Limits
 
 Enzymes can copy themselves, so a mistake can grow without end. A run stops with a message, keeping its
-results so far, if it would exceed either limit:
+results so far, if it would exceed the first or second of these limits:
 
 ```json
-"limits": { "particles": 1000000, "size": 1000 }
+"limits": { "particles": 1000000, "size": 1000, "tries": 10000 }
 ```
 
 These are the defaults. `particles` is the total present; `size` is the number of labels and integers in
 one particle. Particles also cannot nest more than 50 deep.
+
+`tries` doesn't stop the run. It is how many particles one enzyme may test against its patterns, in one
+tick, before giving up. Rules with several patterns that depend on each other can have a huge number of
+combinations to try. If any enzyme reaches this limit, reactions may have been missed, so `spc run` says so
+and `summary.json` counts them under `searches_cut_short`.
 
 If a limit is reached partway through a tick, the final counts in `summary.json` include the part of that
 tick already applied. `series.csv` holds only complete ticks.

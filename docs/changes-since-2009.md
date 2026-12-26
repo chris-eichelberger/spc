@@ -27,7 +27,7 @@ language, and nothing in the simulator or `programs/` depends on it.
 
 | Program | 2009 | Now |
 |---|---|---|
-| Fibonacci | A match for answer 2 could bind answer 3, a shortcut to F(4) | Only consecutive answers join |
+| Fibonacci | Joining used up only one of two answers, so spare answers piled up for ever; and a match for answer 2 could bind answer 3 | Each split leaves a sum to be done, so every query ends as exactly one answer |
 | Oscillator | The force grew with the square of the displacement, so it wasn't harmonic | A true harmonic oscillator |
 | TSP | Found the shortest path through every city, without returning | Finds the shortest round trip |
 | Predation | Energy stopped at 0 because negative numbers didn't exist | A creature with no energy can only die |

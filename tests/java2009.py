@@ -7,19 +7,36 @@ The quirks are findings 1-4 in PLAN.md.
 
 import random
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Sequence
+from typing import override
 
 from spc.engine import Compartment, Event
 from spc.language import parse_program
 from spc.protein import Protein
 from spc.reactions import Random, Values, Window, activate, evaluate
-from spc.rules import Bind, Equals, Pattern, Rule, Shape
+from spc.rules import Bind, Equals, Pattern, Shape
 from spc.storage import ExactCounts
 
+# The 2009 Fibonacci program, in today's language.
+RULES = """
+enzyme decon():
+  consume  query(n)
+  when     n < 2
+  emit     answer(n, n)
+  when     n >= 2
+  emit     query(n - 1)  query(n - 2)
+
+enzyme recon():
+  consume one  answer(n, x)  answer(n + 1, y)
+  keep         limit(max_n)
+  when         n + 1 < max_n
+  emit         answer(n + 2, x + y)
+"""
+
 # With prefix matching, asking for 2 could bind 3, and the original then went on with the 3. The
-# ported rule computes `n + 1` instead, which is the same only when matching is exact. Here
+# rule above computes `n + 1` instead, which is the same only when matching is exact. Here
 # `second` stands for the number of the answer that was really bound; JavaWindow fills it in.
-RECON = """
+JAVA_RECON = """
 enzyme recon(second):
   consume one  answer(n, x)  answer(n + 1, y)
   keep         limit(max_n)
@@ -71,7 +88,20 @@ class JavaWindow(Window):
         super().__init__([])
         self.remaining = remaining  # shared by every enzyme in the tick
 
-    def bind(self, pattern: Pattern, values: Values, rng: Random) -> tuple[int, Values] | None:
+    @override
+    def find(
+        self, enzyme: Protein, patterns: Sequence[Pattern], values: Values, rng: Random
+    ) -> tuple[list[int], Values] | None:
+        """Each pattern takes the first particle that fits, with no second try."""
+        first = len(self.particles)
+        for pattern in patterns:
+            found = self._take_first(pattern, values, rng)
+            if found is None:
+                return None
+            values = found
+        return list(range(first, len(self.particles))), values
+
+    def _take_first(self, pattern: Pattern, values: Values, rng: Random) -> Values | None:
         for i, particle in enumerate(self.remaining):
             found = _fits(pattern, particle, values, rng)
             if found is not None:
@@ -79,7 +109,7 @@ class JavaWindow(Window):
                 self.particles += (particle,)  # what this enzyme has bound
                 if "second" in values and particle.head == "answer":
                     found["second"] = particle.children[0]
-                return len(self.particles) - 1, found
+                return found
         return None
 
     def release(self, position: int) -> None:
@@ -108,14 +138,12 @@ class JavaCompartment(Compartment):
         return events
 
 
-def run_fibonacci(
-    seed: int, rules: Mapping[str, Rule], ticks: list[int], java: bool
-) -> list[Counter[str]]:
+def run_fibonacci(seed: int, ticks: list[int], java: bool) -> list[Counter[str]]:
     """Counts by particle at each of `ticks`, starting as the saved run did."""
     make, store = (JavaCompartment, JavaStorage()) if java else (Compartment, ExactCounts())
-    recon = Protein("recon")
+    rules, recon = parse_program(RULES), Protein("recon")
     if java:
-        rules, recon = {**rules, **parse_program(RECON)}, Protein("recon", 0)
+        rules, recon = rules | parse_program(JAVA_RECON), Protein("recon", 0)
     compartment = make(rules, store, 100, random.Random(seed))
     for particle in (Protein("query", 5), Protein("limit", 5), Protein("decon"), recon):
         compartment.add(particle, 1000)

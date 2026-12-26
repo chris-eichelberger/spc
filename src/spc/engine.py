@@ -1,11 +1,12 @@
 """One well-mixed compartment, and what happens to it in a tick."""
 
 import random
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from spc.protein import MAX_DEPTH, Protein
-from spc.reactions import Reaction, Window, activate
+from spc.reactions import DEFAULT_TRIES, Reaction, Window, activate
 from spc.rules import Rule
 from spc.storage import Storage
 
@@ -18,6 +19,7 @@ class LimitReached(Exception):
 class Limits:
     particles: int = 1_000_000  # in the compartment
     size: int = 1_000  # labels and integers in one particle
+    tries: int = DEFAULT_TRIES  # by one enzyme looking for particles in one tick
 
 
 type Event = tuple[Protein, Reaction]  # an enzyme, and what it did
@@ -37,6 +39,7 @@ class Compartment:
         self.window = window
         self.rng = rng
         self.limits = limits or Limits()
+        self.cut_short: Counter[str] = Counter()  # searches stopped by `limits.tries`
 
     def add(self, particle: Protein, copies: int = 1) -> None:
         if particle.size > self.limits.size:
@@ -67,7 +70,7 @@ class Compartment:
 
     def react(self, particles: list[Protein]) -> list[Event]:
         """Give each enzyme one turn, in window order, unless another has already bound it."""
-        window = Window(particles)
+        window = Window(particles, self.limits.tries)
         events: list[Event] = []
         for position, particle in enumerate(particles):
             if particle.head not in self.rules or window.is_held(position):
@@ -78,4 +81,5 @@ class Compartment:
                 window.release(position)
             else:
                 events.append((particle, reaction))
+        self.cut_short += window.cut_short
         return events

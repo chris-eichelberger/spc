@@ -4,6 +4,7 @@ import itertools
 import math
 import random
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -79,26 +80,53 @@ def test_nand(stage: int) -> None:
     assert attempt(rules, enzyme, f"wire({stage}, 1)", f"wire({stage + 1}, 1)") is None
 
 
-def test_fibonacci_deconstruction() -> None:
-    rules = load("fibonacci")
-    assert react(rules, "decon()", "query(0)") == (["query(0)"], ["answer(0, 0)"])
-    assert react(rules, "decon()", "query(1)") == (["query(1)"], ["answer(1, 1)"])
-    assert react(rules, "decon()", "query(5)") == (["query(5)"], ["query(3)", "query(4)"])
+FIB = [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
 
 
-def test_fibonacci_reconstruction_only_joins_consecutive_answers() -> None:
+def test_fibonacci_steps() -> None:
     rules = load("fibonacci")
-    fib = [0, 1, 1, 2, 3, 5]
-    for i, j in itertools.permutations(range(6), 2):
-        found = attempt(
-            rules, "recon()", f"answer({i}, {fib[i]})", f"answer({j}, {fib[j]})", "limit(5)"
-        )
-        # The first particle in the window decides n, so only ascending pairs are found.
-        if j == i + 1 and j < 5:
-            assert found is not None
-            assert found[1] == [f"answer({j + 1}, {fib[j + 1]})"]
-        else:
-            assert found is None  # the 2009 matcher let 1 pair with 3
+    assert react(rules, "split()", "query(0)") == (["query(0)"], ["answer(0, 0)"])
+    assert react(rules, "split()", "query(1)") == (["query(1)"], ["answer(1, 1)"])
+    assert react(rules, "split()", "query(5)")[1] == ["query(3)", "query(4)", "sum(5)"]
+    for a, b in itertools.product(range(8), repeat=2):
+        answers = sorted([f"answer({a}, {FIB[a]})", f"answer({b}, {FIB[b]})"])
+        expected = ([*answers, "sum(5)"], ["answer(5, 5)"]) if {a, b} == {3, 4} else None
+        assert attempt(rules, "join()", "sum(5)", *answers) == expected
+
+
+@pytest.mark.parametrize("queries", [{0: 3, 1: 2}, {2: 1}, {5: 7}, {5: 3, 7: 2, 1: 4}, {10: 1}])
+def test_fibonacci_always_ends_with_one_answer_for_each_query(queries: dict[int, int]) -> None:
+    """Nothing can be stranded, because every answer has exactly one use.
+
+    At each n below the top, there are as many particles about n as sums waiting for one, plus the
+    queries first asked. That holds after every tick, so the last sum always finds its answers.
+    """
+    rules = load("fibonacci")
+    for seed in range(3):
+        made = Compartment(rules, ExactCounts(), 60, random.Random(seed))
+        for text in ("split()", "join()"):
+            made.add(parse_particle(text, rules), 20)
+        for n, copies in queries.items():
+            made.add(parse_particle(f"query({n})"), copies)
+        final = {f"answer({n}, {FIB[n]})": copies for n, copies in queries.items()}
+        contents: dict[str, int] = {}
+        for _ in range(3000):
+            made.tick()
+            contents = {str(p): c for p, c in made.store.largest(1000) if p.head not in rules}
+            about: Counter[int] = Counter()
+            waiting: Counter[int] = Counter()
+            for text, copies in contents.items():
+                n = numbers(text)[0]
+                about[n] += copies
+                if text.startswith("sum"):
+                    waiting.update({n - 1: copies, n - 2: copies})
+                if text.startswith("answer"):
+                    assert numbers(text)[1] == FIB[n]
+            waiting.update(queries)
+            assert about == waiting
+            if contents == final:
+                break
+        assert contents == final
 
 
 CITIES = {1: (0, 0), 2: (1, 5), 4: (3, 3), 8: (6, 2), 16: (4, 6)}

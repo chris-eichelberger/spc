@@ -59,6 +59,7 @@ class Observation(_Section):
 class LimitSettings(_Section):
     particles: Annotated[int, Field(ge=1)] = Limits.particles
     size: Annotated[int, Field(ge=1)] = Limits.size
+    tries: Annotated[int, Field(ge=1)] = Limits.tries
 
 
 class Config(_Section):

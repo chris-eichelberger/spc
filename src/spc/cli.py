@@ -54,6 +54,13 @@ def run_command(args: argparse.Namespace) -> int:
         for name, first, last in rows:
             print(f"{name:<{width}}  {first:>10,}  {last:>10,}")
     print(f"\nSaved in {folder}")
+    if cut_short := summary["searches_cut_short"]:
+        counts = ", ".join(f"{name} {count:,}" for name, count in cut_short.items())
+        print(
+            f"spc: some enzymes gave up looking after {config.limits.tries:,} tries, so reactions "
+            f"may have been missed ({counts}). To let them look further, raise limits.tries.",
+            file=sys.stderr,
+        )
     if summary["stopped"] == FINISHED:
         return 0
     print(f"spc: stopped early: {summary['stopped']}", file=sys.stderr)

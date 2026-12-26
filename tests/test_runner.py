@@ -178,6 +178,24 @@ def test_a_runaway_run_stops_and_keeps_its_results(
     assert read_series(folder)[-1]["tick"] == summary["ticks"] < 1000
 
 
+def test_searches_cut_short_are_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "add.spc").write_text("enzyme add(): consume n(x) n(y) n(x + y + 1)")
+    settings = {
+        "enzymes": "add.spc", "ticks": 3, "window": 50,
+        "infuse": [{"copies": 1, "particles": ["add()", *(f"n({2 * i})" for i in range(20))]}],
+    }  # fmt: skip
+    path = tmp_path / "add.json"
+    for limits, expected in (({}, {}), ({"tries": 50}, {"add": 3})):
+        path.write_text(json.dumps(settings | {"limits": limits}))
+        out = tmp_path / f"out{len(expected)}"
+        assert main(["run", str(path), "--out", str(out)]) == 0
+        summary = json.loads((out / "add-001/summary.json").read_text())
+        assert summary["searches_cut_short"] == expected
+        assert ("gave up looking after 50 tries" in capsys.readouterr().err) == bool(expected)
+
+
 def test_interrupting_keeps_results(
     config_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

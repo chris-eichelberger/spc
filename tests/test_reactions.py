@@ -1,9 +1,11 @@
+import itertools
 import random
+from collections import Counter
 
 import pytest
 
 from spc.language import parse_particle, parse_pattern, parse_program
-from spc.protein import MAX_INT, MIN_INT
+from spc.protein import MAX_INT, MIN_INT, Protein
 from spc.reactions import Window, activate, match_pattern
 
 type Changes = tuple[list[str], list[str]]  # what was consumed, and what was emitted
@@ -198,6 +200,72 @@ def test_equal_particles_are_bound_separately() -> None:
 def test_later_patterns_use_earlier_names() -> None:
     result, _ = react("keep A(n) consume A(n + 1)", "A(1)", "A(3)", "A(2)")
     assert result == (["A(2)"], [])
+
+
+def test_other_combinations_are_tried_before_giving_up() -> None:
+    result, _ = react("consume A(n) keep B(n)", "A(1)", "A(2)", "B(2)", "A(3)")
+    assert result == (["A(2)"], [])
+
+
+def test_the_first_combination_in_window_order_is_used() -> None:
+    result, _ = react("consume A(n) keep B(n)", "A(3)", "B(2)", "A(2)", "B(3)")
+    assert result == (["A(3)"], [])
+
+
+def test_a_false_condition_is_not_retried() -> None:
+    """Otherwise an enzyme could keep rolling `chance` until it won."""
+    assert react("consume A(n) when n == 2", "A(1)", "A(2)")[0] is None
+
+
+def test_reacts_exactly_when_some_combination_fits() -> None:
+    rules = parse_program("""
+    enzyme test(): consume A(x) A(x + 1) B(x, y) consume one C(y) C(_) emit D(y)
+    """)
+    enzyme = parse_particle("test()", rules)
+    outcomes = []
+    for seed in range(1500):
+        rng = random.Random(seed)
+        data = [Protein("A", rng.randrange(4)) for _ in range(4)]
+        data += [Protein("B", rng.randrange(4), rng.randrange(2)) for _ in range(2)]
+        data += [Protein("C", rng.randrange(3)) for _ in range(2)]
+        rng.shuffle(data)
+        possible = {
+            b.children[1]
+            for a1, a2, b, c1, _ in itertools.permutations(data, 5)
+            if (a1.head, a2.head, b.head, c1.head, _.head) == ("A", "A", "B", "C", "C")
+            and int(str(a2.children[0])) == int(str(a1.children[0])) + 1
+            and b.children == (a1.children[0], c1.children[0])
+        }
+        window = Window(data)
+        reaction = activate(rules, enzyme, window, rng)
+        outcomes.append(reaction is not None)
+        if reaction is None:
+            assert not possible
+            assert len(window.free()) == len(data)
+        else:
+            assert reaction.emitted[0].children[0] in possible
+            assert Counter(window.free()) == Counter(data) - Counter(reaction.bound)
+    assert 100 < sum(outcomes) < 1400
+
+
+def test_searching_stops_at_the_limit() -> None:
+    rules = parse_program("enzyme add(): consume n(x) n(y) n(x + y + 1)")
+    enzyme = parse_particle("add()", rules)
+    window = Window([Protein("n", 2 * i) for i in range(100)], tries=500)  # no match exists
+    for _ in range(3):
+        assert activate(rules, enzyme, window, random.Random(0)) is None
+    assert window.cut_short == {"add": 1}  # equal enzymes don't repeat the search
+    assert len(window.free()) == 100
+    small = Window([Protein("n", 2 * i) for i in range(5)], tries=500)
+    assert activate(rules, enzyme, small, random.Random(0)) is None
+    assert not small.cut_short
+
+
+def test_equal_particles_count_as_one_try() -> None:
+    rules = parse_program("enzyme add(): consume n(x) n(x + 1)")
+    window = Window([Protein("n", 5)] * 1000, tries=2)
+    assert activate(rules, parse_particle("add()", rules), window, random.Random(0)) is None
+    assert not window.cut_short
 
 
 def test_rest_is_emitted_in_place() -> None:

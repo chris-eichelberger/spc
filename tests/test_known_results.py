@@ -9,7 +9,6 @@ import pytest
 from java2009 import run_fibonacci
 
 from spc.config import parse_config
-from spc.language import parse_program
 from spc.runner import Simulation, load
 
 ROOT = Path(__file__).parent.parent
@@ -42,6 +41,18 @@ def test_nand_chain_moves_everything_to_the_last_stage() -> None:
     assert last["stage 0"] + last["stage 1"] + last["stage 2"] == 300
 
 
+def settled_fibonacci(seed: int) -> dict[str, int]:
+    simulation = simulate("fibonacci", seed=seed, observe_every=800)
+    list(simulation.rows())
+    return {str(p): n for p, n in simulation.store.largest(100)}
+
+
+def test_fibonacci_settles_on_its_answer() -> None:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        for final in pool.map(settled_fibonacci, range(16)):
+            assert final == {"answer(5, 5)": 100, "split()": 100, "join()": 100}
+
+
 def saved_java_run() -> tuple[list[str], dict[int, list[int]]]:
     header, *rows = (ROOT / "tests/data/fibonacci5_java_2009.tsv").read_text().splitlines()
     names = header.split("\t")[1:]
@@ -52,8 +63,7 @@ def saved_java_run() -> tuple[list[str], dict[int, list[int]]]:
 def distances(java: bool, replicates: int) -> dict[tuple[int, str], float]:
     """How far the saved run is from ours, in standard deviations: one for each count."""
     names, saved = saved_java_run()
-    rules = parse_program((ROOT / "programs/fibonacci.spc").read_text())
-    run = partial(run_fibonacci, rules=rules, ticks=list(saved), java=java)
+    run = partial(run_fibonacci, ticks=list(saved), java=java)
     with ProcessPoolExecutor(WORKERS) as pool:
         runs = list(pool.map(run, range(replicates)))
     found = {}

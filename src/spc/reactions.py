@@ -1,8 +1,11 @@
 """Running a rule: binding particles from a window, and working out what changes."""
 
 import logging
-from collections.abc import Iterable, Mapping
+from bisect import insort
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import islice
 from typing import Protocol
 
 from spc.protein import MAX_INT, MIN_INT, Protein
@@ -27,6 +30,9 @@ from spc.rules import (
 )
 
 log = logging.getLogger(__name__)
+
+# How many particles one enzyme may hold up against its patterns before giving up for the tick.
+DEFAULT_TRIES = 10_000
 
 # What each name stands for. A `rest...` name stands for a tuple.
 type Values = dict[str, Protein | tuple[Protein, ...]]
@@ -196,20 +202,68 @@ def _fits(pattern: Pattern, protein: Protein, values: Values, rng: Random) -> bo
 class Window:
     """The particles sampled for one tick. Each can be held by at most one reaction."""
 
-    def __init__(self, particles: Iterable[Protein]) -> None:
+    def __init__(self, particles: Iterable[Protein], tries: int = DEFAULT_TRIES) -> None:
         self.particles = tuple(particles)
+        self.tries = tries
+        self.cut_short: Counter[str] = Counter()  # searches stopped by `tries`, by enzyme name
         self._held = [False] * len(self.particles)
+        self._stuck: set[Protein] = set()
+        # Where each kind of particle is free, in order, grouped by label.
+        self._free: dict[str | int, dict[Protein, list[int]]] = {}
+        for position, particle in enumerate(self.particles):
+            kinds = self._free.setdefault(particle.head, {})
+            kinds.setdefault(particle, []).append(position)
 
-    def bind(self, pattern: Pattern, values: Values, rng: Random) -> tuple[int, Values] | None:
-        """Hold the first free particle that fits. Returns its position and the new values."""
-        for i, particle in enumerate(self.particles):
-            if self._held[i]:
+    def find(
+        self, enzyme: Protein, patterns: Sequence[Pattern], values: Values, rng: Random
+    ) -> tuple[list[int], Values] | None:
+        """Hold one free particle for each pattern. Returns their positions and the new values.
+
+        Particles are tried in window order, going back to try others until every pattern fits.
+        If nothing works, nothing is held.
+        """
+        if enzyme in self._stuck:
+            return None
+        self._tries_left = self.tries
+        self._gave_up = False
+        found = self._search(patterns, values, rng)
+        if found is None:
+            # What is free only shrinks during a tick, so equal enzymes would fail again.
+            self._stuck.add(enzyme)
+            if self._gave_up:
+                self.cut_short[str(enzyme.head)] += 1
+        return found
+
+    def _search(
+        self, patterns: Sequence[Pattern], values: Values, rng: Random
+    ) -> tuple[list[int], Values] | None:
+        if not patterns:
+            return [], values
+        for position in self._candidates(patterns[0], values, rng):
+            if self._tries_left == 0:
+                self._gave_up = True
+                return None
+            self._tries_left -= 1
+            found = match_pattern(patterns[0], self.particles[position], values, rng)
+            if found is None:
                 continue
-            found = match_pattern(pattern, particle, values, rng)
-            if found is not None:
-                self._held[i] = True
-                return i, found
+            self.hold(position)
+            rest = self._search(patterns[1:], found, rng)
+            if rest is not None:
+                return [position, *rest[0]], rest[1]
+            self.release(position)
         return None
+
+    def _candidates(self, pattern: Pattern, values: Values, rng: Random) -> list[int]:
+        """The first free particle of each kind that might fit, in window order."""
+        match pattern:
+            case Shape(label):
+                kinds = self._free.get(label, {}).values()
+                return sorted(positions[0] for positions in kinds if positions)
+            case Equals(expr):
+                wanted = evaluate(expr, values, rng)
+                return self._free.get(wanted.head, {}).get(wanted, [])[:1]
+        raise TypeError(f"{pattern} cannot stand for a whole particle")
 
     def is_held(self, position: int) -> bool:
         return self._held[position]
@@ -218,11 +272,17 @@ class Window:
         if self._held[position]:
             raise ValueError(f"particle {position} is already held")
         self._held[position] = True
+        self._positions(position).remove(position)
 
     def release(self, position: int) -> None:
         if not self._held[position]:
             raise ValueError(f"particle {position} is not held")
         self._held[position] = False
+        insort(self._positions(position), position)
+
+    def _positions(self, position: int) -> list[int]:
+        particle = self.particles[position]
+        return self._free[particle.head][particle]
 
     def free(self) -> list[Protein]:
         return [p for p, held in zip(self.particles, self._held, strict=True) if not held]
@@ -262,17 +322,13 @@ def _react(
     rule: Rule, enzyme: Protein, window: Window, rng: Random, held: list[int]
 ) -> Reaction | None:
     values: Values = dict(zip(rule.params, enzyme.children, strict=True))
-    groups: list[tuple[str, list[Protein]]] = []
-    for binding in rule.bindings:
-        group: list[Protein] = []
-        for pattern in binding.patterns:
-            bound = window.bind(pattern, values, rng)
-            if bound is None:
-                raise Failed(f"nothing fits {pattern}")
-            position, values = bound
-            held.append(position)
-            group.append(window.particles[position])
-        groups.append((binding.kind, group))
+    patterns = [p for binding in rule.bindings for p in binding.patterns]
+    bound = window.find(enzyme, patterns, values, rng)
+    if bound is None:
+        raise Failed("nothing in the window fits")
+    positions, values = bound
+    held.extend(positions)
+    particles = [window.particles[position] for position in positions]
 
     emitted: list[Protein] = []
     if rule.outcomes:
@@ -288,12 +344,14 @@ def _react(
             emitted.append(particle)
 
     consumed: list[Protein] = []
-    for kind, group in groups:
-        if kind == CONSUME:
+    remaining = iter(particles)
+    for binding in rule.bindings:
+        group = list(islice(remaining, len(binding.patterns)))
+        if binding.kind == CONSUME:
             consumed.extend(group)
-        elif kind == CONSUME_ONE:
+        elif binding.kind == CONSUME_ONE:
             consumed.append(group[int(rng.random() * len(group))])
 
     if not emitted and not consumed:
         return None
-    return Reaction(tuple(window.particles[i] for i in held), tuple(consumed), tuple(emitted))
+    return Reaction(tuple(particles), tuple(consumed), tuple(emitted))

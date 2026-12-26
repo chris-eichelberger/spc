@@ -35,6 +35,7 @@ class Summary(TypedDict):
     seed: int | None
     particles: int
     reactions: dict[str, int]
+    searches_cut_short: dict[str, int]
     observed: dict[str, Change]
     most_common: dict[str, int]
     spc_version: str
@@ -68,7 +69,7 @@ class Simulation:
             store(),
             config.window,
             random.Random(config.seed),
-            Limits(config.limits.particles, config.limits.size),
+            Limits(**config.limits.model_dump()),
         )
 
         for i, infusion in enumerate(config.infuse):
@@ -174,6 +175,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
         "seed": config.seed,
         "particles": simulation.store.total,
         "reactions": {name: simulation.reactions[name] for name in simulation.rules},
+        "searches_cut_short": dict(simulation.compartment.cut_short),
         "observed": {
             o.name: {"first": first[o.name], "last": last[o.name]} for o in simulation.observers
         },

@@ -223,8 +223,13 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-Configure TSP-4/5, predation, the oscillator and the kinetics curves; NAND and Fibonacci already run. Add replicated
-runs with confidence bands. Redesign Fibonacci so it settles on its answer.
+Configure TSP-4/5, predation, the oscillator and the kinetics curves; NAND already runs. Add replicated runs
+with confidence bands.
+
+**Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
+waits for two answers, so each answer has exactly one use and none can be stranded. 100 copies of query(5)
+settle in about 265 ticks. Phase 6 has measurements of what limits that.
+
 Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
 consistency, and stays in tests.
 **Done when** each has a one-command run and plot, plus a short note on old versus corrected results.
@@ -236,7 +241,8 @@ mass", though "it is recommended". Investigate it here, once the experiments sho
 space adds more ways to gain or lose particles.
 
 Today a rule can create or destroy anything. Of the ported programs only NAND and the
-oscillator keep their particle count constant; Fibonacci and predation create particles from nothing.
+oscillator keep their particle count constant; predation creates particles from nothing, and
+Fibonacci grows about fivefold before shrinking back.
 
 Questions to settle, each with a small experiment:
 - **What is mass?** Candidates: one per particle; the size of its tree; or a mass declared per label. By
@@ -272,6 +278,26 @@ Also add the two larger-scale storage versions: shared subtrees, then the capped
 the first real evidence for or against separability. The capped sample must also hold its memory limit,
 with its error against exact storage measured at several caps, including how often it loses a rare best
 answer.
+
+**Measured so far** (`spikes/window_scaling.py`, Fibonacci(5), 8 runs each). Two things limited settling:
+
+1. *Taking the first fit (fixed).* `join()` bound the first sum it met and gave up if that sum's answers were
+   missing, even when another sum was ready. Enzymes now try other particles until every pattern fits. With
+   100 queries and everything in the window, settling fell from about 87 ticks to 20, and from about 30 s to
+   0.2 s.
+2. *The window (still there).* With 100 queries, windows of 50, 100, 200 and 400 settle in about 1,360, 264,
+   88 and 40 ticks. With the window fixed at 100, going from 100 to 300 queries takes 264 to 2,094 ticks. The
+   slow part is the end: the last sum and its two answers must be drawn together, which takes about
+   (population / window)³ ticks. Measurements match that within their error.
+
+So the window must grow with the population. The search makes that affordable: 100, 200 and 400 queries with
+matching windows all settle in about 265 ticks, and take 0.3, 0.5 and 0.9 seconds.
+
+About the search:
+- Equal particles are tried only once, and equal enzymes don't repeat a failed search in the same tick.
+- A false `when` is never retried: that would change the odds of `chance`.
+- The worst case is severe: three linked patterns, nothing alike and no match take about window³ tries. So an
+  enzyme stops after `limits.tries` (10,000) and the run reports it. The programs measured needed at most 223.
 
 ### Phase 7: Research, pick by interest
 - Fixed-size window versus Gillespie-style event timing. The window caps reactions per tick, which may
