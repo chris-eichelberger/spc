@@ -4,7 +4,9 @@ Computation by large populations of small, tree-shaped programs ("enzymes") that
 release data particles, loosely inspired by how proteins interact in a cell.
 
 This is a Python rewrite of a Java research project (2004–2010). It is at an early stage: only a stub
-command exists so far. See [PLAN.md](PLAN.md) for the review of the original and the phased plan.
+command exists so far, plus the enzyme language as a library. See [PLAN.md](PLAN.md) for the review of
+the original and the phased plan, [docs/language.md](docs/language.md) for the enzyme language, and
+`programs/` for the enzymes of the original experiments.
 
 ## Development
 

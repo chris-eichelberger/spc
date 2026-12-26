@@ -134,7 +134,7 @@ enzyme nand_ab:
         IF( RANDOM  DENATURE($1)  DENATURE($2) ) ) )
 ```
 
-The exact `.spc` syntax is settled in Phase 1. `A(0)` is shorthand for your `COMPLEX(NOOP:A VALUE)`.
+The `.spc` language is defined in [`docs/language.md`](docs/language.md). `A(0)` is shorthand for your `COMPLEX(NOOP:A VALUE)`.
 
 - `$name` substitution is the only templating. Anything needing loops or arithmetic (an n-city TSP, an
   n-stage chain) is a short Python function that builds the same configuration.
@@ -196,7 +196,7 @@ Each phase ends in something runnable, and its exit test must pass before the ne
 UNC Charlotte as the original does).
 **Done when** `uv run pytest` and `uv run spc --help` work from a clean checkout.
 
-### Phase 1: The language
+### Phase 1: The language (done)
 Protein trees, `.spc` parser, matcher, operators, and one written definition for each operator, settling
 finding 9.
 **Done when** all enzymes from the six programs parse and survive a print/parse round trip, each operator
