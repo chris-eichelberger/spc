@@ -1,33 +1,53 @@
-"""The `.spc` language: source text to proteins and back. Defined in `docs/language.md`."""
+"""The `.spc` language: source text to rules and particles. Defined in `docs/language.md`."""
 
+import random
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from enum import Enum
 
-from spc.matching import REST, WILDCARDS
-from spc.operators import OPERATORS, ProgramError
-from spc.protein import MAX_INT, Protein
+from spc.protein import MAX_INT, MIN_INT, Protein
+from spc.reactions import Failed, evaluate
+from spc.rules import (
+    COMPARISONS,
+    CONSUME,
+    CONSUME_ONE,
+    FUNCTIONS,
+    KEEP,
+    PRECEDENCE,
+    Anything,
+    Binary,
+    Bind,
+    Binding,
+    Call,
+    Equals,
+    Expr,
+    Literal,
+    Make,
+    Name,
+    Outcome,
+    Pattern,
+    Rest,
+    Rule,
+    Shape,
+    Spread,
+    Unary,
+)
 
-MAX_NESTING = 200
+MAX_NESTING = 50
+
+KEYWORDS = frozenset({"enzyme", "consume", "one", "keep", "when", "emit", "and", "or", "not"})
+RESERVED = KEYWORDS | FUNCTIONS.keys()
 
 _TOKEN = re.compile(
     r"""
       (?P<space>\s+|\#[^\n]*)
     | (?P<integer>\d+(?![A-Za-z0-9_]))
-    | (?P<ref>\$\d+(?![A-Za-z0-9_]))
-    | (?P<param>\$[A-Za-z][A-Za-z0-9_-]*)
-    | (?P<name>[A-Za-z][A-Za-z0-9_-]*|_(?![A-Za-z0-9_])|\.\.\.)
-    | (?P<punct>[():])
+    | (?P<constant>\$[A-Za-z][A-Za-z0-9_]*)
+    | (?P<name>[A-Za-z][A-Za-z0-9_]*|_(?![A-Za-z0-9_]))
+    | (?P<symbol>\.\.\.|[=!<>]=|[-+*/&|<>():,])
     """,
     re.VERBOSE,
 )
-
-_REPLACED = {
-    "VALUE": "write the integer itself, or 'int' in a pattern",
-    "NOTYET": "write the pattern directly inside MATCH",
-    "DUMMY": "use NOOP",
-}
 
 
 class ParseError(ValueError):
@@ -37,24 +57,39 @@ class ParseError(ValueError):
         self.column = column
 
 
-class _Mode(Enum):
-    DATA = "a data particle"
-    PATTERN = "a pattern"
-    CODE = "enzyme code"
-
-
 @dataclass(frozen=True, slots=True)
 class _Token:
     kind: str
     text: str
     position: int
 
+    def __str__(self) -> str:
+        return repr(self.text) if self.text else "end of text"
+
+
+@dataclass(frozen=True, slots=True)
+class _Use:
+    """A labelled term, checked against the enzymes once they are all known."""
+
+    label: str
+    count: int
+    has_rest: bool
+    in_pattern: bool
+    position: int
+
 
 class _Parser:
-    def __init__(self, source: str) -> None:
+    def __init__(self, source: str, constants: Mapping[str, int]) -> None:
         self.source = source
+        self.constants = constants
         self.tokens = list(self._tokenize())
         self.next = 0
+        self.depth = 0
+        self.names: set[str] = set()  # names that have a value at this point
+        self.rests: set[str] = set()  # the same, for `name...`
+        self.uses: list[_Use] = []
+
+    # --- tokens
 
     def _tokenize(self) -> Iterator[_Token]:
         position = 0
@@ -69,179 +104,369 @@ class _Parser:
 
     def _explain(self, position: int) -> str:
         character = self.source[position]
-        if character == ",":
-            return "unexpected ','; separate arguments with spaces"
-        if character == "-":
-            return "unexpected '-'; negative numbers are not supported"
         if character.isdigit():
             return "a name cannot start with a digit"
+        if character == "=":
+            return "unexpected '='; use '==' to compare"
+        if character == "_":
+            return "a name cannot start with '_'"
         return f"unexpected {character!r}"
 
     def error(self, message: str, position: int) -> ParseError:
         before = self.source[:position]
         return ParseError(message, before.count("\n") + 1, position - before.rfind("\n"))
 
-    def peek(self) -> _Token:
-        return self.tokens[self.next]
+    def peek(self, ahead: int = 0) -> _Token:
+        return self.tokens[min(self.next + ahead, len(self.tokens) - 1)]
 
     def take(self) -> _Token:
-        token = self.tokens[self.next]
+        token = self.peek()
         if token.kind != "end":
             self.next += 1
         return token
 
-    def expect(self, text: str, after: str) -> None:
+    def accept(self, text: str) -> bool:
+        if self.peek().text == text:
+            self.take()
+            return True
+        return False
+
+    def expect(self, text: str, where: str) -> None:
         token = self.take()
         if token.text != text:
-            found = repr(token.text) if token.text else "end of text"
-            raise self.error(f"expected {text!r} after {after}, found {found}", token.position)
+            raise self.error(f"expected {text!r} {where}, found {token}", token.position)
 
-    def at_end(self) -> bool:
-        return self.peek().kind == "end"
+    def finish(self) -> None:
+        if self.peek().kind != "end":
+            raise self.error(f"unexpected {self.peek()}", self.peek().position)
 
-    def term(self, mode: _Mode, depth: int = 0) -> Protein:
+    def at_call(self) -> bool:
+        return self.peek().kind == "name" and self.peek(1).text == "("
+
+    def new_name(self, what: str) -> str:
         token = self.take()
-        if depth > MAX_NESTING:
-            raise self.error(f"nested more than {MAX_NESTING} deep", token.position)
-        match token.kind:
-            case "integer":
-                self._forbid_children(token)
-                if int(token.text) > MAX_INT:
-                    raise self.error(f"integers can be at most {MAX_INT}", token.position)
-                return Protein(int(token.text))
-            case "param":
-                self._forbid_children(token)
-                return Protein(token.text)
-            case "ref":
-                if mode is _Mode.DATA:
-                    raise self.error(f"{token.text} is not allowed in {mode.value}", token.position)
-                index = int(token.text[1:])
-                if index < 1:
-                    raise self.error("bound particles are numbered from $1", token.position)
-                self._forbid_children(token)
-                return Protein("DEREF", index)
-            case "name":
-                return self._named(token, mode, depth)
-        found = repr(token.text) if token.text else "end of text"
-        raise self.error(f"expected {mode.value}, found {found}", token.position)
+        if token.kind != "name" or token.text == "_":
+            raise self.error(f"expected {what}, found {token}", token.position)
+        if token.text in RESERVED:
+            raise self.error(f"{token.text!r} is a reserved word", token.position)
+        return token.text
 
-    def _named(self, token: _Token, mode: _Mode, depth: int) -> Protein:
-        name = token.text
-        if name == "enzyme":
-            raise self.error("expected a term, found the keyword 'enzyme'", token.position)
-        if name in WILDCARDS:
-            if mode is not _Mode.PATTERN:
-                raise self.error(f"{name!r} is only allowed inside a pattern", token.position)
-            if name == REST and (depth == 0 or self.peek().text != ")"):
-                raise self.error("'...' must be the last child of a label", token.position)
-            self._forbid_children(token)
-            return Protein(name)
-        if name in OPERATORS:
-            return self._operator(token, mode, depth)
-        if name.isupper() and sum(c.isalpha() for c in name) > 1:
-            hint = _REPLACED.get(name, "names in capitals are reserved for operators")
-            raise self.error(f"unknown operator {name}: {hint}", token.position)
-        return Protein(name, *self._children(token, mode, depth))
+    def comma_separated[T](self, parent: str, item: Callable[[], T]) -> tuple[T, ...]:
+        """Items up to the closing parenthesis; the opening one is already taken."""
+        opening = self.tokens[self.next - 1]
+        items: list[T] = []
+        if self.accept(")"):
+            return ()
+        while True:
+            items.append(item())
+            token = self.take()
+            if token.text == ")":
+                return tuple(items)
+            if token.kind == "end":
+                raise self.error(f"'(' after {parent} is never closed", opening.position)
+            if token.text != ",":
+                message = f"expected ',' or ')' in {parent}(...), found {token}"
+                raise self.error(message, token.position)
 
-    def _operator(self, token: _Token, mode: _Mode, depth: int) -> Protein:
-        name = token.text
-        if mode is _Mode.DATA:
-            raise self.error(f"{name} is not allowed in {mode.value}", token.position)
-        inner = _Mode.PATTERN if name == "MATCH" else _Mode.CODE
-        children = self._children(token, inner, depth)
+    def nested[T](self, parse: Callable[[], T]) -> T:
+        self.depth += 1
+        if self.depth > MAX_NESTING:
+            raise self.error(f"nested more than {MAX_NESTING} deep", self.peek().position)
         try:
-            OPERATORS[name].check_arity(len(children))
-        except ProgramError as problem:
-            raise self.error(str(problem), token.position) from None
-        if name == "MATCH" and children[0].head == REST:
-            raise self.error("'...' must be the last child of a label", token.position)
-        if name == "EMIT" and children[0].head in ("COMPLEX", "NOOP", "BLOCK"):
-            message = f"cannot EMIT a {children[0].head}; give the particle a label"
+            return parse()
+        finally:
+            self.depth -= 1
+
+    # --- expressions
+
+    def expression(self, level: int = 0) -> Expr:
+        return self.nested(lambda: self._expression(level))
+
+    def _expression(self, level: int) -> Expr:
+        """Everything that binds at least as tightly as `level`."""
+        if self.peek().text == "not" and level <= PRECEDENCE["not"]:
+            self.take()
+            left = Unary("not", self.expression(PRECEDENCE["not"]))
+        else:
+            left = self._negation()
+        length = 0
+        while self.peek().text != "not" and PRECEDENCE.get(self.peek().text, -1) >= level:
+            operator = self.take()
+            left = Binary(operator.text, left, self.expression(PRECEDENCE[operator.text] + 1))
+            if operator.text in COMPARISONS and self.peek().text in COMPARISONS:
+                message = "comparisons cannot be chained; join them with 'and'"
+                raise self.error(message, self.peek().position)
+            length += 1
+            if length > MAX_NESTING:
+                raise self.error("this expression is too long", operator.position)
+        return left
+
+    def _negation(self) -> Expr:
+        if self.peek().text != "-":
+            return self._atom()
+        minus = self.take()
+        if self.peek().kind == "integer":
+            return self._integer(self.take(), minus)
+        return Unary("-", self.nested(self._negation))
+
+    def _integer(self, token: _Token, minus: _Token | None = None) -> Literal:
+        value = -int(token.text) if minus else int(token.text)
+        if not MIN_INT <= value <= MAX_INT:
+            raise self.error("this integer does not fit in 64 bits", token.position)
+        return Literal(value)
+
+    def _atom(self) -> Expr:
+        if self.at_call():
+            return self._function() if self.peek().text in FUNCTIONS else self.make()
+        token = self.take()
+        if token.kind == "integer":
+            return self._integer(token)
+        if token.kind == "constant":
+            name = token.text[1:]
+            if name not in self.constants:
+                raise self.error(f"no value was given for {token.text}", token.position)
+            return Literal(self.constants[name])
+        if token.text == "(":
+            inner = self.expression()
+            self.expect(")", "to close the parenthesis")
+            return inner
+        if token.text == "_":
+            raise self.error("'_' is only allowed in a pattern", token.position)
+        if token.kind != "name" or token.text in RESERVED:
+            raise self.error(f"expected a value, found {token}", token.position)
+        self._check_known(token)
+        return Name(token.text)
+
+    def _check_known(self, token: _Token) -> None:
+        name = token.text
+        if name in self.rests:
+            message = f"{name} stands for several children; write {name}... inside a particle"
             raise self.error(message, token.position)
-        return Protein(name, *children)
+        if name not in self.names:
+            message = f"{name} has no value here; if it is a particle, write {name}()"
+            raise self.error(message, token.position)
 
-    def _children(self, parent: _Token, mode: _Mode, depth: int) -> list[Protein]:
-        if self.peek().text != "(":
-            return []
+    def _function(self) -> Call:
+        token = self.take()
         self.take()
-        children = []
-        while self.peek().text != ")":
-            if self.at_end():
-                raise self.error(f"'(' after {parent.text} is never closed", parent.position)
-            children.append(self.term(mode, depth + 1))
+        arguments = self.comma_separated(token.text, self.expression)
+        expected = FUNCTIONS[token.text]
+        if len(arguments) != expected:
+            message = f"{token.text} takes {expected} arguments, not {len(arguments)}"
+            raise self.error(message, token.position)
+        return Call(token.text, arguments)
+
+    def make(self) -> Make:
+        position = self.peek().position
+        label = self.new_name("a particle")
         self.take()
-        return children
+        children = self.comma_separated(label, self._child)
+        has_rest = any(isinstance(c, Spread) for c in children)
+        self.uses.append(_Use(label, len(children), has_rest, False, position))
+        return Make(label, children)
 
-    def _forbid_children(self, token: _Token) -> None:
-        if self.peek().text == "(":
-            raise self.error(f"{token.text!r} cannot have children", self.peek().position)
+    def _child(self) -> Expr | Spread:
+        if self.peek().kind == "name" and self.peek(1).text == "...":
+            token = self.take()
+            self.take()
+            if token.text not in self.rests:
+                raise self.error(f"{token.text}... has no value here", token.position)
+            return Spread(token.text)
+        return self.expression()
 
-    def only(self, mode: _Mode) -> Protein:
-        term = self.term(mode)
-        if not self.at_end():
-            extra = self.peek()
-            raise self.error(f"unexpected {extra.text!r} after {mode.value}", extra.position)
-        return term
+    # --- patterns
 
-    def program(self) -> dict[str, Protein]:
-        enzymes: dict[str, Protein] = {}
-        while not self.at_end():
-            keyword = self.take()
-            if keyword.text != "enzyme":
-                raise self.error(f"expected 'enzyme', found {keyword.text!r}", keyword.position)
-            name = self.take()
-            if name.kind != "name" or name.text in WILDCARDS or name.text == "enzyme":
-                raise self.error("expected a name after 'enzyme'", name.position)
-            if name.text in OPERATORS:
-                raise self.error(f"{name.text} is an operator", name.position)
-            if name.text in enzymes:
-                raise self.error(f"enzyme {name.text} is already defined", name.position)
-            self.expect(":", "the enzyme's name")
-            start = self.peek()
-            body = self.term(_Mode.CODE)
-            if body.head not in OPERATORS:
-                raise self.error("an enzyme must start with an operator", start.position)
-            enzymes[name.text] = body
-        return enzymes
+    def particle_pattern(self) -> Pattern:
+        """A whole particle: a labelled shape, or a name that already has a value."""
+        token = self.peek()
+        if self.at_call():
+            return self.shape()
+        if token.kind != "name" or token.text in RESERVED or token.text == "_":
+            raise self.error(f"expected a particle, found {token}", token.position)
+        self.take()
+        self._check_known(token)
+        return Equals(Name(token.text))
+
+    def shape(self) -> Shape:
+        position = self.peek().position
+        label = self.new_name("a particle")
+        self.take()
+        parts = self.nested(lambda: self.comma_separated(label, self._part))
+        has_rest = bool(parts) and isinstance(parts[-1], Rest)
+        self.uses.append(_Use(label, len(parts) - has_rest, has_rest, True, position))
+        return Shape(label, parts)
+
+    def _part(self) -> Pattern | Rest:
+        token, after = self.peek(), self.peek(1)
+        if token.text == "..." or (token.kind == "name" and after.text == "..."):
+            return self._rest()
+        if token.text == "_":
+            self.take()
+            return Anything()
+        if self.at_call() and token.text not in FUNCTIONS:
+            return self.shape()
+        is_new = token.kind == "name" and token.text not in self.names | self.rests | RESERVED
+        if is_new and after.text in (",", ")"):
+            self.take()
+            self.names.add(token.text)
+            return Bind(token.text)
+        start = self.next
+        expr = self.expression()
+        for used in self.tokens[start : self.next]:
+            if used.text == "chance":
+                raise self.error("chance is not allowed in a pattern; use 'when'", used.position)
+        return Equals(expr)
+
+    def _rest(self) -> Rest:
+        token = self.take()
+        name = None
+        if token.text != "...":
+            name = token.text
+            if name in RESERVED or name == "_":
+                raise self.error(f"{name!r} cannot be used as a name", token.position)
+            if name in self.names:
+                raise self.error(f"{name} already stands for one value", token.position)
+            self.take()
+            self.rests.add(name)
+        if self.peek().text != ")":
+            raise self.error("'...' must come last", token.position)
+        return Rest(name)
+
+    # --- enzymes
+
+    def program(self) -> dict[str, Rule]:
+        rules: dict[str, Rule] = {}
+        while self.peek().kind != "end":
+            token = self.take()
+            if token.text != "enzyme":
+                message = f"expected consume, keep, when, emit or enzyme, found {token}"
+                raise self.error(
+                    message if rules else f"expected 'enzyme', found {token}", token.position
+                )
+            position = self.peek().position
+            rule = self.rule()
+            if rule.name in rules:
+                raise self.error(f"enzyme {rule.name} is already defined", position)
+            rules[rule.name] = rule
+        self.check_uses(rules)
+        return rules
+
+    def rule(self) -> Rule:
+        start = self.peek().position
+        name = self.new_name("a name after 'enzyme'")
+        self.expect("(", "after the enzyme's name")
+        params = self.comma_separated(name, lambda: self.new_name("a parameter name"))
+        if len(set(params)) < len(params):
+            raise self.error("two parameters have the same name", start)
+        self.expect(":", "after the parameters")
+        self.names, self.rests = set(params), set()
+
+        bindings: list[Binding] = []
+        while self.peek().text in (CONSUME, KEEP):
+            bindings.append(self.binding())
+        outcomes: list[Outcome] = []
+        while self.peek().text in ("when", "emit"):
+            if outcomes and outcomes[-1].when is None:
+                message = "an 'emit' without 'when' must be the only outcome"
+                raise self.error(message, self.peek().position)
+            if outcomes and self.peek().text == "emit":
+                message = "put everything in one 'emit', or start another 'when'"
+                raise self.error(message, self.peek().position)
+            outcomes.append(self.outcome())
+        if self.peek().text in (CONSUME, KEEP):
+            message = f"{self.peek()} must come before 'when' and 'emit'"
+            raise self.error(message, self.peek().position)
+        if all(b.kind == KEEP for b in bindings) and not any(o.emit for o in outcomes):
+            raise self.error(f"enzyme {name} never consumes or emits anything", start)
+        return Rule(name, params, tuple(bindings), tuple(outcomes))
+
+    def binding(self) -> Binding:
+        keyword = self.take()
+        kind = CONSUME_ONE if keyword.text == CONSUME and self.accept("one") else keyword.text
+        patterns = self.particles(self.particle_pattern, kind)
+        if kind == CONSUME_ONE and len(patterns) < 2:
+            message = "'consume one' chooses between particles, so it needs at least two"
+            raise self.error(message, keyword.position)
+        return Binding(kind, patterns)
+
+    def outcome(self) -> Outcome:
+        when = self.expression() if self.accept("when") else None
+        emit = self.particles(self.product, "emit") if self.accept("emit") else ()
+        return Outcome(when, emit)
+
+    def product(self) -> Make | Name:
+        token = self.peek()
+        if self.at_call():
+            return self.make()
+        if token.kind != "name" or token.text in RESERVED or token.text == "_":
+            raise self.error(f"expected a particle, found {token}", token.position)
+        self.take()
+        self._check_known(token)
+        return Name(token.text)
+
+    def particles[T](self, item: Callable[[], T], keyword: str) -> tuple[T, ...]:
+        """One or more particles separated by spaces, up to the next keyword."""
+        items = [item()]
+        while self.peek().kind != "end" and self.peek().text not in KEYWORDS:
+            if self.peek().text == ",":
+                message = f"separate the particles after {keyword!r} with spaces, not commas"
+                raise self.error(message, self.peek().position)
+            items.append(item())
+        return tuple(items)
+
+    def check_uses(self, rules: Mapping[str, Rule]) -> None:
+        for use in self.uses:
+            if use.label not in rules:
+                continue
+            expected = len(rules[use.label].params)
+            if use.has_rest and not use.in_pattern:
+                message = f"write out the parameters of enzyme {use.label} instead of using '...'"
+                raise self.error(message, use.position)
+            if use.count > expected or (use.count < expected and not use.has_rest):
+                message = f"enzyme {use.label} has {expected} parameters, not {use.count}"
+                raise self.error(message, use.position)
 
 
-def parse_program(source: str) -> dict[str, Protein]:
-    """Parse a whole `.spc` file into enzymes by name, in file order."""
-    return _Parser(source).program()
+def parse_program(source: str, constants: Mapping[str, int] | None = None) -> dict[str, Rule]:
+    """Parse a whole `.spc` file into rules by name, giving each `$name` its value."""
+    return _Parser(source, constants or {}).program()
 
 
-def parse_data(source: str) -> Protein:
-    """Parse one data particle, such as `tour(1 1 0 1 0 0 0)`."""
-    return _Parser(source).only(_Mode.DATA)
+def parse_particle(
+    source: str,
+    rules: Mapping[str, Rule] | None = None,
+    constants: Mapping[str, int] | None = None,
+) -> Protein:
+    """Parse one particle, such as `wolf($energy)`, checking any enzymes against `rules`."""
+    parser = _Parser(source, constants or {})
+    if not parser.at_call() or parser.peek().text in RESERVED:
+        token = parser.peek()
+        raise parser.error(f"expected a particle such as key(1), found {token}", token.position)
+    made = parser.make()
+    parser.finish()
+    parser.check_uses(rules or {})
+    for token in parser.tokens:
+        if token.text == "chance":
+            raise parser.error("chance is only allowed in an enzyme", token.position)
+    try:
+        return evaluate(made, {}, random.Random(0))
+    except Failed as problem:
+        raise parser.error(str(problem), 0) from None
 
 
-def parse_pattern(source: str) -> Protein:
-    """Parse one pattern, such as `tour(int ...)`."""
-    return _Parser(source).only(_Mode.PATTERN)
+def parse_pattern(
+    source: str,
+    rules: Mapping[str, Rule] | None = None,
+    constants: Mapping[str, int] | None = None,
+) -> Pattern:
+    """Parse one pattern, such as `tour(_, length, ...)`."""
+    parser = _Parser(source, constants or {})
+    pattern = parser.particle_pattern()
+    parser.finish()
+    parser.check_uses(rules or {})
+    return pattern
 
 
-def substitute(protein: Protein, params: Mapping[str, int]) -> Protein:
-    """Replace every `$name` with its value. Unknown names are an error."""
-    if isinstance(protein.head, str) and protein.head.startswith("$"):
-        name = protein.head[1:]
-        if name not in params:
-            raise ValueError(f"no value given for parameter ${name}")
-        return Protein(params[name])
-    if not protein.children:
-        return protein
-    return Protein(protein.head, *(substitute(c, params) for c in protein.children))
-
-
-def format_program(enzymes: Mapping[str, Protein], width: int = 80) -> str:
-    """Write enzymes as `.spc` source. Comments are not part of a protein, so they are lost."""
-    return "\n\n".join(
-        f"enzyme {name}:\n{_layout(body, 2, width)}" for name, body in enzymes.items()
-    ) + ("\n" if enzymes else "")
-
-
-def _layout(protein: Protein, indent: int, width: int) -> str:
-    line = " " * indent + str(protein)
-    if len(line) <= width or not protein.children or str(protein).startswith("$"):
-        return line
-    inner = "\n".join(_layout(c, indent + 2, width) for c in protein.children)
-    return f"{' ' * indent}{protein.head}(\n{inner}\n{' ' * indent})"
+def format_program(rules: Mapping[str, Rule]) -> str:
+    """Write rules as `.spc` source. Comments and `$names` are not kept."""
+    return "\n\n".join(map(str, rules.values())) + ("\n" if rules else "")

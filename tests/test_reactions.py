@@ -1,0 +1,222 @@
+import random
+
+import pytest
+
+from spc.language import parse_particle, parse_pattern, parse_program
+from spc.protein import MAX_INT, MIN_INT
+from spc.reactions import Window, activate, match_pattern
+
+
+def react(body, *particles, rng=None, enzyme="test()", params=""):
+    """Run one enzyme. Returns (consumed, emitted) as text, or None, and the window."""
+    rules = parse_program(f"enzyme test({params}): {body}")
+    window = Window(map(parse_particle, particles))
+    reaction = activate(rules, parse_particle(enzyme, rules), window, rng or random.Random(0))
+    if reaction is None:
+        assert len(window.free()) == len(particles)  # everything was released
+        return None, window
+    return ([*map(str, reaction.consumed)], [*map(str, reaction.emitted)]), window
+
+
+def value_of(expression, rng=None):
+    """An expression's value, or None if it makes the reaction fail."""
+    result, _ = react(f"keep pair(p, q) emit out({expression})", "pair(key(1), 7)", rng=rng)
+    return result and result[1][0].removeprefix("out(").removesuffix(")")
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("2 + 3 * 4", "14"),
+        ("(2 + 3) * 4", "20"),
+        ("9 - 2 - 3", "4"),
+        ("2 - 5", "-3"),
+        ("-q", "-7"),
+        ("q - -1", "8"),
+        ("11 / 3", "3"),
+        ("-11 / 3", "-3"),
+        ("11 / -3", "-3"),
+        ("-11 / -3", "3"),
+        ("100 / 7 / 2", "7"),
+        ("1 / 0", None),
+        (f"{MAX_INT} + 1", None),
+        (f"{MIN_INT} - 1", None),
+        (f"-({MIN_INT})", None),
+        (f"{MIN_INT} / -1", None),
+        ("p + 1", None),
+        ("6 & 3", "2"),
+        ("6 | 3", "7"),
+        ("1 | 2 & 2 == 3", "1"),
+        ("1 < 2", "1"),
+        ("2 < 2", "0"),
+        ("2 <= 2", "1"),
+        ("3 > 2", "1"),
+        ("2 >= 3", "0"),
+        ("p < 2", None),
+        ("q == 7", "1"),
+        ("q != 7", "0"),
+        ("p == key(1)", "1"),
+        ("p == key(2)", "0"),
+        ("p != 1", "1"),
+        ("1 and 2", "1"),
+        ("1 and 0", "0"),
+        ("0 and p", "0"),
+        ("1 and p", None),
+        ("0 or 2", "1"),
+        ("1 or p", "1"),
+        ("0 or p", None),
+        ("not 0", "1"),
+        ("not 6", "0"),
+        ("not 1 == 2", "1"),
+        ("not 0 and 0", "0"),
+        ("abs(-4)", "4"),
+        ("min(3, -2)", "-2"),
+        ("max(3, -2)", "3"),
+        ("max(3, p)", None),
+        ("chance(0, 5)", "0"),
+        ("chance(5, 5)", "1"),
+        ("chance(1, 0)", None),
+        ("p, box(q + 1, p)", "key(1), box(8, key(1))"),
+    ],
+)
+def test_expressions(expression, expected):
+    assert value_of(expression) == expected
+
+
+def test_chance_follows_its_odds_and_seed():
+    rng = random.Random(3)
+    hits = sum(value_of("chance(5, 100)", rng) == "1" for _ in range(3000))
+    assert abs(hits / 3000 - 0.05) < 0.02
+    draws = [[value_of("chance(1, 2)", r) for _ in range(20)] for r in map(random.Random, (9, 9))]
+    assert draws[0] == draws[1]
+
+
+# --- patterns
+
+
+def fits(pattern, particle):
+    values = match_pattern(parse_pattern(pattern), parse_particle(particle), {}, random.Random(0))
+    if values is None:
+        return None
+    return {k: [*map(str, v)] if isinstance(v, tuple) else str(v) for k, v in values.items()}
+
+
+@pytest.mark.parametrize("wanted", range(33))
+def test_an_integer_binds_only_itself(wanted):
+    # The Java version matched integers by bit prefix, so 2 also bound 3.
+    assert [n for n in range(33) if fits(f"A({wanted})", f"A({n})") is not None] == [wanted]
+
+
+@pytest.mark.parametrize(
+    ("pattern", "particle", "expected"),
+    [
+        ("A()", "A()", {}),
+        ("A()", "A(1)", None),
+        ("A(x)", "A(1)", {"x": "1"}),
+        ("A(x)", "A(b(2))", {"x": "b(2)"}),
+        ("A(x)", "A()", None),
+        ("A(x)", "A(1, 2)", None),
+        ("A(x)", "B(1)", None),
+        ("A(_, _)", "A(1, 2)", {}),
+        ("A(x, x)", "A(2, 2)", {"x": "2"}),
+        ("A(x, x)", "A(2, 3)", None),
+        ("A(x, x + 1)", "A(2, 3)", {"x": "2"}),
+        ("A(x, x + 1)", "A(b(), 3)", None),
+        ("A(b(x), x)", "A(b(4), 4)", {"x": "4"}),
+        ("A(-1)", "A(-1)", {}),
+        ("A(...)", "A()", {}),
+        ("A(1, ...)", "A(1, 2, 3)", {}),
+        ("A(1, ...)", "A()", None),
+        ("A(x, more...)", "A(1, 2, 3)", {"x": "1", "more": ["2", "3"]}),
+        ("A(more...)", "A()", {"more": []}),
+        ("A(b(more...), more...)", "A(b(1, 2), 1, 2)", {"more": ["1", "2"]}),
+        ("A(b(more...), more...)", "A(b(1, 2), 1)", None),
+    ],
+)
+def test_patterns(pattern, particle, expected):
+    assert fits(pattern, particle) == expected
+
+
+# --- reactions
+
+
+def test_consume_keep_and_emit():
+    result, window = react("consume A(n) keep helper() emit B(n + 1)", "x()", "helper()", "A(1)")
+    assert result == (["A(1)"], ["B(2)"])
+    assert [*map(str, window.free())] == ["x()"]  # the helper is used up for this tick
+
+
+def test_consume_one_takes_either_and_only_one():
+    rng = random.Random(1)
+    runs = [
+        react("consume one A(1) A(2) A(3)", "A(1)", "A(2)", "A(3)", rng=rng) for _ in range(300)
+    ]
+    taken = [result[0] for result, _ in runs]
+    assert {len(t) for t in taken} == {1}
+    assert all(70 < taken.count([f"A({n})"]) < 130 for n in (1, 2, 3))
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "consume A(_) B(_)",  # half-bound
+        "consume A(x) emit B(x / 0)",
+        "consume A(x) when x == 2 emit B(x)",
+        "consume A(x) when 1 / 0",
+        "consume A(x) emit x",  # an integer is not a particle
+        "keep A(x) when x == 2 emit B() when x == 1",  # chosen outcome changes nothing
+    ],
+)
+def test_all_or_nothing(body):
+    assert react(body, "A(1)")[0] is None
+
+
+def test_first_true_outcome_wins():
+    body = "consume A(x) when x < 5 emit low() when x < 9 emit mid() when x == 20"
+    assert react(body, "A(1)")[0] == (["A(1)"], ["low()"])
+    assert react(body, "A(7)")[0] == (["A(7)"], ["mid()"])
+    assert react(body, "A(20)")[0] == (["A(20)"], [])
+    assert react(body, "A(10)")[0] is None
+
+
+def test_equal_particles_are_bound_separately():
+    assert react("consume A(x) A(x)", "A(1)")[0] is None
+    assert react("consume A(x) A(x)", "A(1)", "A(1)")[0] == (["A(1)", "A(1)"], [])
+
+
+def test_later_patterns_use_earlier_names():
+    result, _ = react("keep A(n) consume A(n + 1)", "A(1)", "A(3)", "A(2)")
+    assert result == (["A(2)"], [])
+
+
+def test_rest_is_emitted_in_place():
+    assert react("consume A(x, r...) emit A(r..., x)", "A(1, 2, 3)")[0][1] == ["A(2, 3, 1)"]
+
+
+def test_parameters_can_be_particles():
+    enzyme = "test(key(1), lock(1), open(1))"
+    body = "consume a b emit c"
+    result, _ = react(body, "lock(1)", "key(2)", "key(1)", enzyme=enzyme, params="a, b, c")
+    assert result == (["key(1)", "lock(1)"], ["open(1)"])
+
+
+def test_captured_particles_can_be_bound_and_emitted():
+    result, _ = react("consume box(p) p emit p", "box(key(1))", "key(2)", "key(1)")
+    assert result == (["box(key(1))", "key(1)"], ["key(1)"])
+
+
+def test_windows_reject_double_hold_and_release():
+    window = Window([parse_particle("A()")])
+    window.hold(0)
+    with pytest.raises(ValueError):
+        window.hold(0)
+    window.release(0)
+    with pytest.raises(ValueError):
+        window.release(0)
+
+
+def test_activating_a_non_enzyme_is_an_error():
+    rules = parse_program("enzyme go(n): emit A(n)")
+    for particle in ("A(1)", "go()"):
+        with pytest.raises(ValueError):
+            activate(rules, parse_particle(particle), Window([]), random.Random(0))

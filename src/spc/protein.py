@@ -1,22 +1,22 @@
-"""Proteins: immutable, hashable trees that serve as both data and code."""
+"""Proteins: immutable, hashable trees. Data particles and enzymes are both proteins."""
 
 import re
 from collections.abc import Iterator
 from functools import lru_cache
 
-MAX_INT = 2**64 - 1
+MIN_INT = -(2**63)
+MAX_INT = 2**63 - 1
 
-# A label or operator, a wildcard (`_`, `...`), or a named parameter (`$scale`).
-_HEAD = re.compile(r"[A-Za-z][A-Za-z0-9_-]*|_|\.\.\.|\$[A-Za-z][A-Za-z0-9_-]*")
+_LABEL = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
 
 @lru_cache(maxsize=4096)
-def _is_valid_name(name: str) -> bool:
-    return _HEAD.fullmatch(name) is not None
+def _is_label(text: str) -> bool:
+    return _LABEL.fullmatch(text) is not None
 
 
 class Protein:
-    """A tree node: either an integer leaf, or a name with zero or more children.
+    """A tree node: either an integer leaf, or a label with zero or more children.
 
     Plain integers are accepted as children: `Protein("tour", 3, 7)`.
     """
@@ -28,14 +28,14 @@ class Protein:
 
     def __init__(self, head: str | int, *children: Protein | int) -> None:
         if isinstance(head, bool) or not isinstance(head, (str, int)):
-            raise TypeError(f"a protein's head must be a name or an integer, not {head!r}")
+            raise TypeError(f"a protein's head must be a label or an integer, not {head!r}")
         if isinstance(head, int):
             if children:
                 raise ValueError(f"the integer {head} cannot have children")
-            if not 0 <= head <= MAX_INT:
-                raise ValueError(f"integers must be between 0 and {MAX_INT}, not {head}")
-        elif not _is_valid_name(head):
-            raise ValueError(f"{head!r} is not a valid name")
+            if not MIN_INT <= head <= MAX_INT:
+                raise ValueError(f"{head} does not fit in 64 bits")
+        elif not _is_label(head):
+            raise ValueError(f"{head!r} is not a valid label")
         kids = tuple(c if isinstance(c, Protein) else Protein(c) for c in children)
         object.__setattr__(self, "head", head)
         object.__setattr__(self, "children", kids)
@@ -76,13 +76,10 @@ class Protein:
         return self._hash
 
     def __str__(self) -> str:
-        """The protein as `.spc` source, on one line."""
-        match self.head, self.children:
-            case "DEREF", (Protein(head=int(index)),) if index > 0:
-                return f"${index}"
-        if not self.children:
-            return str(self.head)
-        return f"{self.head}({' '.join(map(str, self.children))})"
+        """The protein as `.spc` source."""
+        return (
+            str(self.head) if self.is_int else f"{self.head}({', '.join(map(str, self.children))})"
+        )
 
     def __repr__(self) -> str:
         return f"<Protein {self}>"

@@ -1,14 +1,7 @@
-# Two NAND stages in series: A + A -> B, then B + B -> C.
-# Each reaction binds two inputs and replaces one of them, chosen at random, with the result.
+# NAND stages in series. wire(stage, x) is a signal of 0 or 1 at one stage.
+# The original experiment uses nand(0, 1) and nand(1, 2).
 
-enzyme nand_ab:
-  IF( AND( MATCH(A(int)) MATCH(A(int)) )
-    COMPLEX(
-      EMIT( B( NOT( AND( GETCHILD($1 0) GETCHILD($2 0) ) ) ) )
-      IF( RANDOM DENATURE($1) DENATURE($2) ) ) )
-
-enzyme nand_bc:
-  IF( AND( MATCH(B(int)) MATCH(B(int)) )
-    COMPLEX(
-      EMIT( C( NOT( AND( GETCHILD($1 0) GETCHILD($2 0) ) ) ) )
-      IF( RANDOM DENATURE($1) DENATURE($2) ) ) )
+# Combine two signals from one stage, and replace either with the result at the next.
+enzyme nand(from, to):
+  consume one  wire(from, x)  wire(from, y)
+  emit         wire(to, not (x and y))

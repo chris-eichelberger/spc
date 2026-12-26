@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from spc.protein import MAX_INT, Protein
+from spc.protein import MAX_INT, MIN_INT, Protein
 
 
 def test_equal_trees_are_equal_and_hash_alike():
@@ -29,13 +29,13 @@ def test_immutable():
         del protein.children
 
 
-@pytest.mark.parametrize("head", ["", "two words", "a(b)", "9lives", "$1", "a,b"])
+@pytest.mark.parametrize("head", ["", "two words", "a(b)", "9lives", "$1", "a,b", "a-b", "_"])
 def test_invalid_names(head):
     with pytest.raises(ValueError):
         Protein(head)
 
 
-@pytest.mark.parametrize("value", [-1, MAX_INT + 1])
+@pytest.mark.parametrize("value", [MIN_INT - 1, MAX_INT + 1])
 def test_integers_out_of_range(value):
     with pytest.raises(ValueError):
         Protein(value)
@@ -66,3 +66,8 @@ def test_pickles_between_processes_with_different_string_hashes():
             [sys.executable, "-c", script], env=env, capture_output=True, check=True
         )
         assert pickle.loads(out.stdout) in {Protein("tour", 1, Protein("x"))}
+
+
+def test_text():
+    assert str(Protein("key")) == "key()"
+    assert str(Protein("tour", 1, Protein("x", -2))) == "tour(1, x(-2))"

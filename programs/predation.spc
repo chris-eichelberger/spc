@@ -1,85 +1,56 @@
-# Wolves eat sheep, sheep eat grass. Every particle carries its energy: wolf(20), sheep(4),
+# Wolves eat sheep, and sheep eat grass. Every particle carries its energy: wolf(20), sheep(4),
 # grass(30). `_dmr` is the daily metabolic rate, the energy spent per action.
 
 # --- grass
 
-enzyme grass_grows:
-  IF( AND( MATCH(grass(int)) LT(GETCHILD($1 0) $edible_grass_level) )
-    COMPLEX(
-      PRINT(grass-growing)
-      EMIT( grass( ADD(GETCHILD($1 0) 1) ) )
-      DENATURE($1) ) )
+enzyme grass_grows():
+  consume  grass(energy)
+  when     energy < $edible_grass_level
+  emit     grass(energy + 1)
 
 # --- sheep
 
-enzyme sheep_graze:
-  IF( AND( MATCH(sheep(int)) MATCH(grass(int))
-           NOT( LT(GETCHILD($2 0) $edible_grass_level) ) )
-    COMPLEX(
-      PRINT(sheep-graze)
-      EMIT( sheep( ADD(GETCHILD($1 0) SUBTRACT($food_value_of_grass $sheep_dmr)) ) )
-      EMIT( grass( SUBTRACT(GETCHILD($2 0) $food_value_of_grass) ) )
-      DENATURE($1)
-      DENATURE($2) ) )
+enzyme sheep_graze():
+  consume  sheep(energy)  grass(food)
+  when     food >= $edible_grass_level
+  emit     sheep(energy + $food_value_of_grass - $sheep_dmr)
+           grass(food - $food_value_of_grass)
 
-enzyme sheep_reproduce:
-  IF( AND( MATCH(sheep(int)) MATCH(sheep(int))
-           GT( GETCHILD($1 0) SHIFTR($initial_sheep_energy 1) )
-           GT( GETCHILD($2 0) SHIFTR($initial_sheep_energy 1) )
-           CHANCE($reproduction_chance_sheep 100) )
-    COMPLEX(
-      PRINT(sheep-reproduce)
-      EMIT( sheep($initial_sheep_energy) )
-      EMIT( sheep( SUBTRACT(GETCHILD($1 0) SHIFTR($initial_sheep_energy 1) $sheep_dmr) ) )
-      EMIT( sheep( SUBTRACT(GETCHILD($2 0) SHIFTR($initial_sheep_energy 1) $sheep_dmr) ) )
-      DENATURE($1)
-      DENATURE($2) ) )
+enzyme sheep_reproduce():
+  consume  sheep(e1)  sheep(e2)
+  when     e1 > $initial_sheep_energy / 2 and e2 > $initial_sheep_energy / 2
+             and chance($reproduction_chance_sheep, 100)
+  emit     sheep($initial_sheep_energy)
+           sheep(e1 - $initial_sheep_energy / 2 - $sheep_dmr)
+           sheep(e2 - $initial_sheep_energy / 2 - $sheep_dmr)
 
-enzyme sheep_die:
-  IF( AND( MATCH(sheep(int)) LT(GETCHILD($1 0) 1) )
-    COMPLEX(
-      PRINT(sheep-dies)
-      DENATURE($1) ) )
+enzyme sheep_die():
+  consume  sheep(energy)
+  when     energy < 1
 
-enzyme sheep_live:
-  IF( MATCH(sheep(int))
-    COMPLEX(
-      PRINT(sheep-lives)
-      EMIT( sheep( SUBTRACT(GETCHILD($1 0) $sheep_dmr) ) )
-      DENATURE($1) ) )
+enzyme sheep_live():
+  consume  sheep(energy)
+  emit     sheep(max(0, energy - $sheep_dmr))
 
 # --- wolves
 
-enzyme wolf_prey:
-  IF( AND( MATCH(wolf(int)) MATCH(sheep(int)) CHANCE($hunting_chance_wolf 100) )
-    COMPLEX(
-      PRINT(wolf-preys)
-      EMIT( wolf( ADD(GETCHILD($1 0) SUBTRACT($food_value_of_sheep $wolf_dmr)) ) )
-      DENATURE($1)
-      DENATURE($2) ) )
+enzyme wolf_prey():
+  consume  wolf(energy)  sheep(_)
+  when     chance($hunting_chance_wolf, 100)
+  emit     wolf(energy + $food_value_of_sheep - $wolf_dmr)
 
-enzyme wolf_reproduce:
-  IF( AND( MATCH(wolf(int)) MATCH(wolf(int))
-           GT( GETCHILD($1 0) SHIFTR($initial_wolf_energy 1) )
-           GT( GETCHILD($2 0) SHIFTR($initial_wolf_energy 1) )
-           CHANCE($reproduction_chance_wolf 100) )
-    COMPLEX(
-      PRINT(wolf-reproduce)
-      EMIT( wolf($initial_wolf_energy) )
-      EMIT( wolf( SUBTRACT(GETCHILD($1 0) SHIFTR($initial_wolf_energy 1) $wolf_dmr) ) )
-      EMIT( wolf( SUBTRACT(GETCHILD($2 0) SHIFTR($initial_wolf_energy 1) $wolf_dmr) ) )
-      DENATURE($1)
-      DENATURE($2) ) )
+enzyme wolf_reproduce():
+  consume  wolf(e1)  wolf(e2)
+  when     e1 > $initial_wolf_energy / 2 and e2 > $initial_wolf_energy / 2
+             and chance($reproduction_chance_wolf, 100)
+  emit     wolf($initial_wolf_energy)
+           wolf(e1 - $initial_wolf_energy / 2 - $wolf_dmr)
+           wolf(e2 - $initial_wolf_energy / 2 - $wolf_dmr)
 
-enzyme wolf_die:
-  IF( AND( MATCH(wolf(int)) LT(GETCHILD($1 0) 1) )
-    COMPLEX(
-      PRINT(wolf-dies)
-      DENATURE($1) ) )
+enzyme wolf_die():
+  consume  wolf(energy)
+  when     energy < 1
 
-enzyme wolf_live:
-  IF( MATCH(wolf(int))
-    COMPLEX(
-      PRINT(wolf-lives)
-      EMIT( wolf( SUBTRACT(GETCHILD($1 0) $wolf_dmr) ) )
-      DENATURE($1) ) )
+enzyme wolf_live():
+  consume  wolf(energy)
+  emit     wolf(max(0, energy - $wolf_dmr))

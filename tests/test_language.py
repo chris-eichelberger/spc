@@ -3,155 +3,264 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from spc.language import (
+    RESERVED,
     ParseError,
     format_program,
-    parse_data,
+    parse_particle,
     parse_pattern,
     parse_program,
-    substitute,
 )
-from spc.operators import OPERATORS
-from spc.protein import MAX_INT, Protein
+from spc.protein import MAX_INT, MIN_INT, Protein
+from spc.rules import (
+    COMPARISONS,
+    CONSUME,
+    CONSUME_ONE,
+    FUNCTIONS,
+    KEEP,
+    PRECEDENCE,
+    Anything,
+    Binary,
+    Bind,
+    Binding,
+    Call,
+    Equals,
+    Literal,
+    Make,
+    Name,
+    Outcome,
+    Rest,
+    Rule,
+    Shape,
+    Spread,
+    Unary,
+)
 
 
-def test_program_with_comments_and_layout():
-    enzymes = parse_program(
-        """
-        # leading comment
-        enzyme first:
-          IF ( MATCH(A(int))   # trailing comment
-               DENATURE( $1 ) )
-        enzyme second: NOOP
-        """
-    )
-    assert list(enzymes) == ["first", "second"]
-    assert str(enzymes["first"]) == "IF(MATCH(A(int)) DENATURE($1))"
-    assert enzymes["first"].children[1].children[0] == Protein("DEREF", 1)
+def test_layout_and_comments_do_not_matter():
+    tidy = parse_program("enzyme a(n):\n  consume  A(x)  # comment\n  when     x<n\n  emit B(x+1)")
+    dense = parse_program("enzyme a(n):consume A(x)when x<n emit B(x+1)")
+    assert tidy == dense
     assert parse_program("# nothing here") == {}
 
 
-@pytest.mark.parametrize("label", ["A", "A1", "x", "free-belief", "stop_1", "Tour"])
-def test_labels(label):
-    assert parse_data(label) == Protein(label)
+def test_formatted_layout():
+    source = """\
+enzyme nand(from, to):
+  consume one  wire(from, x)  wire(from, y)
+  keep         power(_, ...)
+  when         x < 2 and (y < 2 or not (x and y))
+  emit         wire(to, not (x and y))
+"""
+    assert format_program(parse_program(source)) == source
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("consume A(1)) ", "expected a particle, found ')'"),
+        ("consume A(1", "'(' after A is never closed"),
+        ("consume A(1 2)", "expected ',' or ')' in A(...), found '2'"),
+        ("consume A(1), A(2)", "with spaces, not commas"),
+        ("consume A(1x)", "cannot start with a digit"),
+        ("consume A(_x)", "cannot start with '_'"),
+        ("consume A(x) when x = 1", "use '==' to compare"),
+        ("consume A(x) when 1 < x < 3", "comparisons cannot be chained"),
+        ("consume A(x) when y", "y has no value here; if it is a particle, write y()"),
+        ("consume A", "A has no value here"),
+        ("consume 5", "expected a particle, found '5'"),
+        ("consume A(x + 1)", "x has no value here"),
+        ("consume A(..., 1)", "'...' must come last"),
+        ("consume A(x, x...)", "x already stands for one value"),
+        ("consume A(r...) emit B(r)", "write r... inside a particle"),
+        ("consume A(r) emit B(r...)", "r... has no value here"),
+        ("consume A(chance(1, 2))", "chance is not allowed in a pattern"),
+        ("consume A(when)", "expected a value, found 'when'"),
+        ("consume one A(1)", "needs at least two"),
+        ("keep A(1)", "never consumes or emits"),
+        ("", "never consumes or emits"),
+        ("emit A(_)", "'_' is only allowed in a pattern"),
+        ("emit A(min(1))", "min takes 2 arguments, not 1"),
+        ("emit chance(1, 2)", "'chance' is a reserved word"),
+        (f"emit A({MAX_INT + 1})", "does not fit in 64 bits"),
+        ("emit A($x)", "no value was given for $x"),
+        ("emit A(1) emit A(2)", "'emit' without 'when' must be the only outcome"),
+        ("emit A(1) when 1 emit A(2)", "'emit' without 'when' must be the only outcome"),
+        ("when 1 emit A(1) emit A(2)", "start another 'when'"),
+        ("emit A(1) consume A(2)", "'consume' must come before"),
+        ("consumes A(1)", "never consumes or emits"),
+        ("emit test(1)", "enzyme test has 0 parameters, not 1"),
+        ("consume test(...) test(1, ...)", "enzyme test has 0 parameters, not 1"),
+        ("consume A(r...) emit test(r...)", "write out the parameters of enzyme test"),
+        ("emit A(" + "(" * 200, "nested more than 50 deep"),
+        ("emit " + "A(" * 200, "nested more than 50 deep"),
+        ("consume " + "A(" * 200, "nested more than 50 deep"),
+        ("emit A(" + "-" * 200, "nested more than 50 deep"),
+        ("emit A(1" + "+1" * 200, "too long"),
+        ("emit A(1) enzyme test(): emit A(1)", "already defined"),
+        ("emit @", "unexpected '@'"),
+    ],
+)
+def test_errors_in_a_rule(body, message):
+    with pytest.raises(ParseError) as error:
+        parse_program(f"enzyme test(): {body}")
+    assert message in str(error.value)
 
 
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("enzyme a: EMITT(1)", "line 1, column 11: unknown operator EMITT"),
-        ("enzyme a:\n  MATCH(\n    VALUE)", "line 3, column 5: unknown operator VALUE: write"),
-        ("enzyme a: MATCH(NOTYET(x))", "directly inside MATCH"),
-        ("enzyme a: ADD(1, 2)", "separate arguments with spaces"),
-        ("enzyme a: ADD(-1 2)", "negative numbers"),
-        ("enzyme a: ADD(1x 2)", "cannot start with a digit"),
-        ("enzyme a: LT(1)", "LT takes 2 arguments, not 1"),
-        ("enzyme a: IF(1)", "IF takes 2 or 3 arguments, not 1"),
-        ("enzyme a: ADD()", "ADD takes 1 or more arguments, not 0"),
-        ("enzyme a: ADD(1 2", "'(' after ADD is never closed"),
-        ("enzyme a: ADD(1 2))", "expected 'enzyme', found ')'"),
-        ("enzyme a: EMIT(_)", "only allowed inside a pattern"),
-        ("enzyme a: MATCH(A(ADD(int 1)))", "only allowed inside a pattern"),
-        ("enzyme a: MATCH(A(... 1))", "must be the last child"),
-        ("enzyme a: MATCH(...)", "must be the last child"),
-        ("enzyme a: MATCH(int(1))", "'int' cannot have children"),
-        ("enzyme a: EMIT(5(1))", "'5' cannot have children"),
-        ("enzyme a: EMIT($0)", "numbered from $1"),
-        ("enzyme a: EMIT($1(2))", "'$1' cannot have children"),
-        ("enzyme a: EMIT(COMPLEX(x 1))", "give the particle a label"),
-        (f"enzyme a: EMIT({MAX_INT + 1})", "integers can be at most"),
-        ("enzyme a: tour(1)", "must start with an operator"),
-        ("enzyme a NOOP", "expected ':' after the enzyme's name"),
-        ("enzyme a:", "expected enzyme code, found end of text"),
-        ("enzyme IF: NOOP", "IF is an operator"),
-        ("enzyme 5: NOOP", "expected a name after 'enzyme'"),
-        ("enzyme a: NOOP enzyme a: NOOP", "already defined"),
-        ("enzyme a: ADD(1 enzyme b: NOOP", "found the keyword 'enzyme'"),
-        ("enzyme a: " + "NOT(" * 300, "nested more than 200 deep"),
-        ("enzyme a: @", "unexpected '@'"),
+        ("rule a(): emit A()", "line 1, column 1: expected 'enzyme'"),
+        ("enzyme a: emit A()", "expected '(' after the enzyme's name"),
+        ("enzyme a() emit A()", "expected ':' after the parameters"),
+        ("enzyme a(x, x): emit A()", "two parameters have the same name"),
+        ("enzyme a(5): emit A()", "expected a parameter name, found '5'"),
+        ("enzyme emit(): emit A()", "'emit' is a reserved word"),
+        ("enzyme a():\n  emit B()\n\nenzym b():\n emit A()", "line 4, column 1"),
+        ("enzyme a():\n  emit b(1)\nenzyme b(x, y): emit A()", "line 2, column 8: enzyme b has 2"),
     ],
 )
-def test_errors_say_where_and_why(source, message):
+def test_errors_between_rules(source, message):
     with pytest.raises(ParseError) as error:
         parse_program(source)
     assert message in str(error.value)
 
 
-@pytest.mark.parametrize("source", ["ADD(1 2)", "$1", "_", "A(int)", "A B", "", ")"])
-def test_data_cannot_contain_code(source):
+def test_constants():
+    rules = parse_program("enzyme a(): emit A($start + 1, $low)", {"start": 20, "low": -3})
+    assert str(rules["a"].outcomes[0].emit[0]) == "A(20 + 1, -3)"
+
+
+def test_particles():
+    rules = parse_program("enzyme nand(from, to): emit wire(from, to)")
+    assert parse_particle("nand(0, 1)", rules) == Protein("nand", 0, 1)
+    assert parse_particle("wolf($e / 2, -1)", constants={"e": 9}) == Protein("wolf", 4, -1)
+    for bad in ("nand(0)", "wire(x)", "wire(_)", "5", "wire", "wire() wire()", "", "a(1 / 0)"):
+        with pytest.raises(ParseError):
+            parse_particle(bad, rules)
+    for bad in ("a(chance(1, 2))", "chance(1, 2)"):
+        with pytest.raises(ParseError):
+            parse_particle(bad)
+
+
+def test_patterns_are_checked_against_enzymes():
+    rules = parse_program("enzyme nand(from, to): emit wire(from, to)")
+    assert str(parse_pattern("nand(_, ...)", rules)) == "nand(_, ...)"
     with pytest.raises(ParseError):
-        parse_data(source)
+        parse_pattern("nand(_)", rules)
 
 
-def test_substitute():
-    enzyme = parse_program("enzyme a: EMIT(wolf(ADD($start $1 2)))")["a"]
-    assert str(substitute(enzyme, {"start": 20, "unused": 1})) == "EMIT(wolf(ADD(20 $1 2)))"
-    with pytest.raises(ValueError, match=r"\$start"):
-        substitute(enzyme, {})
+# --- round trips on generated rules -------------------------------------------------------------
 
-
-# --- round trips on generated programs -------------------------------------------------------
-
-labels = st.sampled_from(["A", "B1", "tour", "free-belief", "Mixed_case"])
-integers = st.one_of(st.integers(0, 9), st.integers(0, MAX_INT)).map(Protein)
-params = st.sampled_from(["$scale", "$wolf_dmr"]).map(Protein)
-
-
-def node(heads, children, least=0):
-    return st.builds(
-        lambda h, c: Protein(h, *c), heads, st.lists(children, min_size=least, max_size=4)
-    )
-
-
-data = st.recursive(integers | labels.map(Protein), lambda kids: node(labels, kids), max_leaves=12)
+labels = st.sampled_from(["A", "tour", "free_belief"])
+integers = st.one_of(st.integers(-9, 9), st.integers(MIN_INT, MAX_INT))
 
 
 @st.composite
-def code(draw, depth=3):
-    kinds = ["leaf"] if depth == 0 else ["leaf", "label", "operator", "operator"]
+def expressions(draw, names, depth=3):
+    kinds = ["literal"] + ["name"] * bool(names)
+    if depth:
+        kinds += ["make", "call", "not", "minus", "binary", "binary", "binary"]
     kind = draw(st.sampled_from(kinds))
-    if kind == "leaf":
-        refs = st.integers(1, 5).map(lambda n: Protein("DEREF", n))
-        return draw(st.one_of(integers, params, refs, labels.map(Protein)))
-    if kind == "label":
-        return draw(node(labels, code(depth - 1)))
-    return draw(operator_call(depth))
+    inner = expressions(names, depth - 1)
+    match kind:
+        case "literal":
+            return Literal(draw(integers))
+        case "name":
+            return Name(draw(st.sampled_from(sorted(names))))
+        case "make":
+            return Make(draw(labels), tuple(draw(st.lists(inner, max_size=3))))
+        case "call":
+            function = draw(st.sampled_from(sorted(FUNCTIONS)))
+            return Call(function, tuple(draw(inner) for _ in range(FUNCTIONS[function])))
+        case "not":
+            return Unary("not", draw(inner))
+        case "minus":
+            operand = draw(inner)
+            # The parser reads "-5" as a literal, so it never builds this one.
+            if isinstance(operand, Literal) and operand.value >= 0:
+                return Literal(-operand.value)
+            return Unary("-", operand)
+    operator = draw(st.sampled_from(sorted(PRECEDENCE.keys() - {"not"})))
+    return Binary(operator, draw(inner), draw(inner))
 
 
 @st.composite
-def operator_call(draw, depth=3):
-    op = OPERATORS[draw(st.sampled_from(sorted(OPERATORS)))]
-    if op.name == "EMIT":
-        return Protein("EMIT", draw(node(labels, code(max(0, depth - 1)))))
-    if op.name == "MATCH":
-        return Protein("MATCH", draw(pattern(max(0, depth - 1))))
-    count = draw(st.integers(op.least, op.least + 2 if op.most is None else op.most))
-    return Protein(op.name, *(draw(code(max(0, depth - 1))) for _ in range(count)))
-
-
-@st.composite
-def pattern(draw, depth=3):
-    if depth == 0 or draw(st.booleans()):
-        return draw(
-            st.one_of(integers, labels.map(Protein), st.sampled_from(["_", "int"]).map(Protein))
-        )
-    kids = draw(st.lists(st.one_of(pattern(depth - 1), operator_call(depth - 1)), max_size=3))
+def shapes(draw, names, rests, depth=2):
+    """A pattern; names it introduces are added to `names` and `rests`."""
+    parts = []
+    for _ in range(draw(st.integers(0, 3))):
+        kind = draw(st.sampled_from(["any", "bind", "literal", "known", "shape"]))
+        fresh = f"v{len(names) + len(rests)}"
+        if kind == "any":
+            parts.append(Anything())
+        elif kind == "bind":
+            names.add(fresh)
+            parts.append(Bind(fresh))
+        elif kind == "known" and names:
+            name = Name(draw(st.sampled_from(sorted(names))))
+            sums = Binary("+", name, Literal(draw(integers)))
+            parts.append(Equals(draw(st.sampled_from([name, sums]))))
+        elif kind == "shape" and depth:
+            parts.append(draw(shapes(names, rests, depth - 1)))
+        else:
+            parts.append(Equals(Literal(draw(integers))))
     if draw(st.booleans()):
-        kids.append(Protein("..."))
-    return Protein(draw(labels), *kids)
+        name = draw(st.sampled_from([None, f"v{len(names) + len(rests)}"]))
+        if name:
+            rests.add(name)
+        parts.append(Rest(name))
+    return Shape(draw(labels), tuple(parts))
 
 
-@given(data)
-def test_data_round_trip(protein):
-    assert parse_data(str(protein)) == protein
+@st.composite
+def rules(draw, name="rule"):
+    params = draw(st.sampled_from([(), ("p",), ("p", "q")]))
+    names, rests = set(params), set()
+    bindings = []
+    for kind in draw(st.lists(st.sampled_from([CONSUME, CONSUME_ONE, KEEP]), max_size=3)):
+        count = draw(st.integers(1 + (kind == CONSUME_ONE), 3))
+        bindings.append(Binding(kind, tuple(draw(shapes(names, rests)) for _ in range(count))))
+
+    def product():
+        children = draw(st.lists(expressions(names, 2), max_size=3))
+        if rests and draw(st.booleans()):
+            children.append(Spread(draw(st.sampled_from(sorted(rests)))))
+        return Make(draw(labels), tuple(children))
+
+    if draw(st.booleans()):
+        outcomes = [Outcome(None, (product(),))]
+    else:
+        outcomes = [
+            Outcome(draw(expressions(names)), tuple(product() for _ in range(count)))
+            for count in draw(st.lists(st.integers(0, 2), min_size=1, max_size=3))
+        ]
+        outcomes.append(Outcome(Literal(1), (product(),)))
+    return Rule(name, params, tuple(bindings), tuple(outcomes))
 
 
-@given(pattern())
-def test_pattern_round_trip(protein):
-    assert parse_pattern(str(protein)) == protein
+@given(expressions(set(), 4))
+def test_expression_round_trip(expr):
+    parsed = parse_program(f"enzyme a(): emit out({expr})")["a"]
+    assert parsed.outcomes[0].emit[0].children == (expr,)
+
+
+@given(rules("first"), rules("second"))
+def test_program_round_trip(first, second):
+    program = {"first": first, "second": second}
+    assert parse_program(format_program(program)) == program
 
 
 @given(
-    st.dictionaries(st.sampled_from(["a", "b2", "nand_ab"]), operator_call()), st.integers(1, 100)
+    st.recursive(integers, lambda c: st.builds(lambda k: Protein("p", *k), st.lists(c, max_size=3)))
 )
-def test_program_round_trip_at_any_width(enzymes, width):
-    assert parse_program(format_program(enzymes, width)) == enzymes
+def test_particle_round_trip(value):
+    particle = Protein("p", value)
+    assert parse_particle(str(particle)) == particle
+
+
+def test_reserved_words_cover_the_grammar():
+    assert (
+        set(FUNCTIONS) | {"and", "or", "not", "enzyme", "consume", "one", "keep", "when", "emit"}
+        == RESERVED
+    )
+    assert not RESERVED & set(COMPARISONS)
