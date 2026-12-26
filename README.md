@@ -26,8 +26,7 @@ Use `--seed`, `--ticks` and `--out` to override the seed, the length and where r
 - [docs/configuration.md](docs/configuration.md): how to describe a run in JSON
 - [docs/language.md](docs/language.md): how to write enzymes
 - [docs/changes-since-2009.md](docs/changes-since-2009.md): how this differs from the Java version
-- `programs/`: example programs. NAND, Fibonacci, TSP and predation are ready to run; the
-  oscillator has enzymes but no configuration yet.
+- `programs/`: example programs. NAND, Fibonacci, TSP, predation and an oscillator, all ready to run.
 
 ## Development
 

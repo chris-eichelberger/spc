@@ -1,6 +1,8 @@
 """Whole runs against theory, and against a run saved from the 2009 Java program."""
 
+import cmath
 import itertools
+import math
 import statistics
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -100,6 +102,35 @@ def test_wolves_and_sheep_live_together() -> None:
                 max(rows[:50], key=lambda row: row[name])["tick"] for name in ("sheep", "wolves")
             )
             assert sheep_peak < wolf_peak
+
+
+def oscillators(window: int, ticks: int, seed: int) -> list[complex]:
+    """Average displacement and velocity at every tick, as a share of the first displacement."""
+    rows = counts(simulate("oscillator", window=window, ticks=ticks, seed=seed))
+    start = rows[0]["total displacement"]
+    return [complex(r["total displacement"], r["total velocity"]) / start for r in rows]
+
+
+def test_oscillators_that_step_together_follow_a_cosine() -> None:
+    """A window that holds everything lets each of them step in every tick."""
+    for t, average in enumerate(oscillators(200, 400, 1)):
+        assert average.real == pytest.approx(math.cos(0.02 * t), abs=0.015)
+
+
+def test_oscillators_that_drift_apart_fade_as_predicted() -> None:
+    """If each steps with chance p in a tick, their average is (1 - p + p * exp(-iw)) ** ticks."""
+    ticks = 1000
+    with ProcessPoolExecutor(WORKERS) as pool:
+        runs = list(pool.map(partial(oscillators, 100, ticks), range(8)))
+    p = 0.472  # measured, as it depends on how many of each kind the window happens to hold
+    for t in range(0, ticks + 1, 50):
+        predicted = (1 - p + p * cmath.exp(-0.02j)) ** t
+        assert statistics.mean(abs(run[t]) for run in runs) == pytest.approx(
+            abs(predicted), abs=0.012
+        )
+        assert statistics.mean(run[t].real for run in runs) == pytest.approx(
+            predicted.real, abs=0.03
+        )
 
 
 def saved_java_run() -> tuple[list[str], dict[int, list[int]]]:

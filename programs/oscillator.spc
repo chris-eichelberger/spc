@@ -4,7 +4,8 @@
 #   v' = v - w * x
 #   x' = x + w * v'
 # Using the new velocity for x keeps the swing from growing or shrinking, even with the rounding of
-# whole numbers. One full swing takes about 2 * pi / w steps.
+# whole numbers. One full swing takes about 2 * pi / w steps. Use large displacements: when w * x is
+# small, dropping its fraction makes the swing slower than it should be.
 
 enzyme step():
   consume  oscillator(time, x, v)

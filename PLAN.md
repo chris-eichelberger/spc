@@ -223,7 +223,7 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-Configure the oscillator and the kinetics curves; NAND already runs. Add replicated runs with
+Configure the kinetics curves; NAND already runs. Add replicated runs with
 confidence bands.
 
 **Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
@@ -241,6 +241,12 @@ later, and the swings then shrink. None of 32 runs died out within 900 ticks, an
   820 in all 3 runs. With 200 of most, and 2,000 for grass, each animal has a steady chance of acting.
 - *Hunting sets the risk.* The 2009 chance of 25% leaves few sheep after the first crash. At 18%, 1 run in 16
   died out within 4,000 ticks. The run uses 15%.
+
+**Oscillator (done):** 100 oscillators, each with its own clock. If all of them fit in the window they step
+together, and their average follows a cosine. With a window of 100 each steps in about 47% of ticks, so they
+drift apart and the average fades, though no single one does. If the chance of a step is p, theory gives
+(1 - p + p e^(-iw))^t. After 3,000 ticks the average swing is 0.863 of what it was; theory says 0.861.
+Whole-number rounding slows small swings, so the run starts at 1,000,000 rather than the thousands of 2009.
 
 Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
 consistency, and stays in tests.
