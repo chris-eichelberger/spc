@@ -1,13 +1,14 @@
-# An oscillator, one integration step per reaction.
-#   oscillator(time, x, v)   position and velocity, both centred on 0
-# The equations are the 2009 ones with their offsets removed (x was centred on 50, v on 1000):
-#   x' = x + w * (v/2 - x*|x|/50)      w = $omega_numerator / $omega_denominator
-#   v' = v - x*|x|/25
-# The original run starts at oscillator(0, -50, 0).
+# A simple harmonic oscillator, one time step per reaction.
+#   oscillator(time, x, v)   displacement, and velocity scaled to the same units
+# With w = $w_numerator / $w_denominator, each step is
+#   v' = v - w * x
+#   x' = x + w * v'
+# Using the new velocity for x keeps the swing from growing or shrinking, even with the rounding of
+# whole numbers. One full swing takes about 2 * pi / w steps.
 
-enzyme update():
+enzyme step():
   consume  oscillator(time, x, v)
   emit     oscillator(
              time + 1,
-             x + $omega_numerator * (25 * v - x * abs(x)) / (50 * $omega_denominator),
-             v - x * abs(x) / 25)
+             x + $w_numerator * (v - $w_numerator * x / $w_denominator) / $w_denominator,
+             v - $w_numerator * x / $w_denominator)

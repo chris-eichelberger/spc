@@ -6,7 +6,9 @@ readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "pydantic>=2.12",
+]
 
 [project.scripts]
 spc = "spc.cli:main"
@@ -18,12 +20,14 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "hypothesis>=6.179.0",
+    "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers --strict-config"
 
 [tool.ruff]
@@ -31,4 +35,30 @@ line-length = 100
 extend-exclude = ["reference"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+select = [
+    "A",    # don't shadow built-ins
+    "ANN",  # type hints on every function
+    "ARG",  # unused arguments
+    "B",    # likely bugs
+    "C4",   # comprehensions
+    "E", "F", "W",
+    "I",    # import order
+    "N",    # PEP 8 names
+    "PERF",
+    "PIE",
+    "PT",   # pytest style
+    "PTH",  # pathlib instead of os.path
+    "RET",  # clear returns
+    "RSE",
+    "RUF",
+    "SIM",
+    "UP",   # current Python syntax
+]
+ignore = ["N818"]  # Failed and LimitReached are expected outcomes, not errors
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "spikes"]
+mypy_path = ["src", "tests"]
+plugins = ["pydantic.mypy"]
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]

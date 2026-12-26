@@ -1,0 +1,18 @@
+{
+  "enzymes": "fibonacci.spc",
+  "seed": 1,
+  "ticks": 1000,
+  "window": 100,
+  "infuse": [
+    { "copies": 1000, "particles": ["query(5)", "limit(5)", "decon()", "recon()"] }
+  ],
+  "observe": [
+    { "name": "query 5", "count": "query(5)" },
+    { "name": "F(1) = 1", "count": "answer(1, 1)" },
+    { "name": "F(2) = 1", "count": "answer(2, 1)" },
+    { "name": "F(3) = 2", "count": "answer(3, 2)" },
+    { "name": "F(4) = 3", "count": "answer(4, 3)" },
+    { "name": "F(5) = 5", "count": "answer(5, 5)" },
+    { "name": "answers", "count": "answer(...)" }
+  ]
+}

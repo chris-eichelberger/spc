@@ -109,11 +109,10 @@ a small rule language, and JSON refers to them by name.
   "seed": 1,
   "ticks": 200,
   "window": 100,
-  "params": { "data": 150, "enzyme": 50 },
-  "compartments": ["main"],
+  "constants": { "data": 150, "enzyme": 50 },
   "infuse": [
-    { "into": "main", "copies": "$data",   "species": ["wire(0, 0)", "wire(0, 1)"] },
-    { "into": "main", "copies": "$enzyme", "species": ["nand(0, 1)", "nand(1, 2)"] }
+    { "copies": "$data", "particles": ["wire(0, 0)", "wire(0, 1)"] },
+    { "copies": "$enzyme", "particles": ["nand(0, 1)", "nand(1, 2)"] }
   ],
   "observe": [
     { "name": "stage 0", "count": "wire(0, _)" },
@@ -135,11 +134,13 @@ enzyme nand(from, to):
 [`docs/language.md`](docs/language.md) defines the `.spc` language. An enzyme particle is its rule's name
 and parameters, so an enzyme builds another by emitting it.
 
+[`docs/configuration.md`](docs/configuration.md) describes the JSON. Phase 5 will add compartments to it.
+
 - `$name` substitution is the only templating. Anything needing loops (an n-city distance table, an
   n-stage chain) is a short Python function that builds the same configuration.
 - Files are checked on load, with errors that name the offending field.
-- Each run writes a folder: resolved `config.json`, `summary.json` (seed, version, timing) and
-  `series.csv`. CSV suits large tables and opens anywhere.
+- Each run writes a folder: resolved `config.json`, its `enzymes.spc`, `summary.json` (seed,
+  version, timing) and `series.csv`, so it can be repeated from the folder alone. CSV suits large tables and opens anywhere.
 - XML is not supported. The six old programs are ported once, by hand.
 
 ## 5. Design
@@ -154,8 +155,9 @@ src/spc/
   engine.py      a compartment and its tick
   space.py       compartments, diffusion, membranes   (Phase 5)
   config.py      JSON loading and validation
-  observe.py     assays and time series
-  cli.py         spc run | sweep | plot
+  observe.py     measurements taken during a run
+  runner.py      runs a configuration and saves the results
+  cli.py         spc run   (sweep and plot in Phase 3)
 programs/        ported experiments (.json + .spc)
 tests/
 ```
@@ -164,7 +166,10 @@ tests/
 - **Counts never go negative.** Conserving mass and energy is investigated in Phase 4.
 - **Reproducible.** Same config and seed give the same output, including in parallel (one random stream
   per compartment).
-- **Dependencies:** `numpy`, `pydantic`, `matplotlib`; for development `pytest`, `hypothesis`, `ruff`.
+- **Standards are enforced.** Ruff checks for Pythonic style and mypy, in strict mode, for complete type
+  hints. Both run as part of `uv run pytest`.
+- **Dependencies:** `pydantic` now, `numpy` and `matplotlib` when first needed; for development `pytest`,
+  `hypothesis`, `ruff`, `mypy`.
   All managed by `uv`, with `requires-python = ">=3.14"`.
 
 ### Storage
@@ -201,7 +206,7 @@ operator, settling finding 9.
 **Done when** the enzymes of all six programs are ported and survive a print/parse round trip, each
 operator has tests, and a pattern for 2 does not bind 3.
 
-### Phase 2: One compartment
+### Phase 2: One compartment (done)
 The storage interface with exact counts behind it, the tick loop, JSON configuration, observers and CLI.
 Enzymes can now copy enzymes, so add limits on population and particle size that stop a runaway run with a
 clear message. Record how often each enzyme reacts.
@@ -213,9 +218,15 @@ your saved data and not just my hard-coded replay.
 - on randomly generated programs, the population changes by exactly what reactions consume and emit;
 - the engine touches storage only through the interface.
 
+**Result:** all four hold. NAND averages 0.618 ones. With the 2009 quirks, every count agrees with your saved
+run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking for answer 2 could bind
+answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
+
 ### Phase 3: Bring back the experiments
-Port chained NAND, Fibonacci, TSP-4/5, predation, the oscillator and the kinetics curves. Add replicated
+Configure TSP-4/5, predation, the oscillator and the kinetics curves; NAND and Fibonacci already run. Add replicated
 runs with confidence bands. Redesign Fibonacci so it settles on its answer.
+Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
+consistency, and stays in tests.
 **Done when** each has a one-command run and plot, plus a short note on old versus corrected results.
 2009 mode is then deleted.
 
@@ -284,12 +295,13 @@ answer.
 
 ## 8. Decisions for you
 
-Still open; I've assumed the first option each time.
+Still open; I've assumed the first option.
 
-1. **Goal:** a research platform for testing the parallelism claim. *Or* a teaching tool or demo, which
-   would move visualisation up to Phase 3.
-2. **Old results:** correct the semantics and document what changed. *Or* preserve the 2009 behaviour
-   permanently, for example to support published figures.
+- **Goal:** a research platform for testing the parallelism claim. *Or* a teaching tool or demo, which
+  would move visualisation up to Phase 3.
+
+**Decided 2026-12-26:** the language and example programs are correct on their own terms, with no
+allowances for past mistakes. The 2009 behaviour is imitated only in tests, to check consistency.
 
 **Decided 2026-12-26:** enzymes are short named rules, not tree programs. They can build each other by
 emitting a rule's name with parameters; editing a rule's structure is left out for now.

@@ -7,9 +7,12 @@ kinder to n-grams than the Java bit encoding.
     uv run python spikes/ngram_storage.py
 """
 
+import itertools
 import random
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+
+type Token = int | str
 
 CITIES, SAMPLES = 12, 3000
 START, END = "^", "$"
@@ -17,37 +20,37 @@ _layout = random.Random(7)
 POINTS = [(_layout.randrange(100), _layout.randrange(100)) for _ in range(CITIES)]
 
 
-def length(tour):
-    legs = zip(tour, tour[1:], strict=False)
+def length(tour: list[tuple[int, int]]) -> int:
+    legs = itertools.pairwise(tour)
     return sum(round(((ax - bx) ** 2 + (ay - by) ** 2) ** 0.5) for (ax, ay), (bx, by) in legs)
 
 
-def encode(cities):
+def encode(cities: list[int]) -> tuple[Token, ...]:
     return (START, length([POINTS[c] for c in cities]), *(1 << c for c in cities), END)
 
 
-def is_tour(seq):
+def is_tour(seq: list[Token]) -> bool:
     stops = seq[2:-1]
     return seq[-1] == END and len(stops) == CITIES and len(set(stops)) == CITIES
 
 
-def measure(args):
+def measure(args: tuple[int, int]) -> tuple[int, int, float, float]:
     particles, depth = args
     rng = random.Random(particles)
     population = [encode(rng.sample(range(CITIES), CITIES)) for _ in range(particles)]
-    nodes = Counter()
-    for seq in population:
-        for i in range(max(1, len(seq) - depth + 1)):
-            window = seq[i : i + depth]
+    nodes: Counter[tuple[Token, ...]] = Counter()
+    for particle in population:
+        for i in range(max(1, len(particle) - depth + 1)):
+            window = particle[i : i + depth]
             nodes.update(window[:j] for j in range(1, len(window) + 1))
-    children = defaultdict(list)
+    children: defaultdict[tuple[Token, ...], list[Token]] = defaultdict(list)
     for path in nodes:
         if len(path) > 1:
             children[path[:-1]].append(path[-1])
 
     valid = 0
     for _ in range(SAMPLES):
-        seq = [START]
+        seq: list[Token] = [START]
         while seq[-1] != END and len(seq) < 300:
             context = tuple(seq if len(seq) < depth else seq[len(seq) - depth + 1 :])
             options = children.get(context)

@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 
-from spc.protein import MAX_INT, MIN_INT, Protein
+from spc.protein import MAX_DEPTH, MAX_INT, MIN_INT, Protein
 from spc.reactions import Failed, evaluate
 from spc.rules import (
     COMPARISONS,
@@ -32,8 +32,6 @@ from spc.rules import (
     Spread,
     Unary,
 )
-
-MAX_NESTING = 50
 
 KEYWORDS = frozenset({"enzyme", "consume", "one", "keep", "when", "emit", "and", "or", "not"})
 RESERVED = KEYWORDS | FUNCTIONS.keys()
@@ -97,8 +95,9 @@ class _Parser:
             found = _TOKEN.match(self.source, position)
             if found is None:
                 raise self.error(self._explain(position), position)
-            if found.lastgroup != "space":
-                yield _Token(found.lastgroup, found.group(), position)
+            kind = found.lastgroup or ""
+            if kind != "space":
+                yield _Token(kind, found.group(), position)
             position = found.end()
         yield _Token("end", "", position)
 
@@ -170,8 +169,8 @@ class _Parser:
 
     def nested[T](self, parse: Callable[[], T]) -> T:
         self.depth += 1
-        if self.depth > MAX_NESTING:
-            raise self.error(f"nested more than {MAX_NESTING} deep", self.peek().position)
+        if self.depth > MAX_DEPTH:
+            raise self.error(f"nested more than {MAX_DEPTH} deep", self.peek().position)
         try:
             return parse()
         finally:
@@ -184,6 +183,7 @@ class _Parser:
 
     def _expression(self, level: int) -> Expr:
         """Everything that binds at least as tightly as `level`."""
+        left: Expr
         if self.peek().text == "not" and level <= PRECEDENCE["not"]:
             self.take()
             left = Unary("not", self.expression(PRECEDENCE["not"]))
@@ -197,7 +197,7 @@ class _Parser:
                 message = "comparisons cannot be chained; join them with 'and'"
                 raise self.error(message, self.peek().position)
             length += 1
-            if length > MAX_NESTING:
+            if length > MAX_DEPTH:
                 raise self.error("this expression is too long", operator.position)
         return left
 

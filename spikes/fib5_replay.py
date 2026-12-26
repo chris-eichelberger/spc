@@ -11,10 +11,15 @@ Each cell is mean±sd over 60 seeds, then the z-score of the Java run.
 import random
 import statistics as st
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import Any
 
 ORACLE = Path(__file__).parent.parent / "reference/documentation/universal/fib5x10000.tsv"
+# A label, then its numbers. Loosely typed because every shape shares one population.
+type Item = tuple[Any, ...]
+
 DECON, RECON, LIMIT = ("DECON",), ("RECON",), ("L", 5)
 WINDOW, REPLICATES = 100, 60
 TIMES = [5, 10, 20, 50, 100, 300, 1000]
@@ -35,24 +40,32 @@ MODES = {
 }
 
 
-def bits(n):
+def bits(n: int) -> list[int]:
     return [i for i in range(20, -1, -1) if n >> i & 1]
 
 
-def int_match(mask, candidate, prefix):
+def int_match(mask: int, candidate: int, prefix: bool) -> bool:
     if not prefix:
         return mask == candidate
     m = bits(mask)
     return bits(candidate)[: len(m)] == m
 
 
-def discard(items, x):
+def discard(items: list[Item], x: Item) -> None:
     if x in items:
         items.remove(x)
 
 
-def activate(enzyme, ctx, used, add, delete, rng, prefix):
-    def bind(test):
+def activate(
+    enzyme: Item,
+    ctx: list[Item],
+    used: list[Item],
+    add: list[Item],
+    delete: list[Item],
+    rng: random.Random,
+    prefix: bool,
+) -> bool:
+    def bind(test: Callable[[Item], bool]) -> Item | None:
         for i, x in enumerate(ctx):
             if test(x):
                 used.append(x)
@@ -75,21 +88,24 @@ def activate(enzyme, ctx, used, add, delete, rng, prefix):
     return False
 
 
-def run(args):
+def run(args: tuple[str, int]) -> tuple[str, list[list[int]]]:
     mode, seed = args
     prefix, twice, clean = MODES[mode]
     rng = random.Random(seed)
-    pop = Counter({("Q", 5): 1000, LIMIT: 1000, DECON: 1000, RECON: 1000})
+    pop: Counter[Item] = Counter({("Q", 5): 1000, LIMIT: 1000, DECON: 1000, RECON: 1000})
     out = []
     for t in range(1, max(TIMES) + 1):
-        add, delete, kinds = [], [], list(pop)
+        add: list[Item] = []
+        delete: list[Item] = []
+        kinds = list(pop)
         if clean:  # sample without replacement
             window = rng.sample(kinds, WINDOW, counts=[pop[k] for k in kinds])
         else:  # Java: with replacement, so scarce species can be overdrawn
             window = rng.choices(kinds, [max(0, pop[k]) for k in kinds], k=WINDOW)
         ctx = list(window)
         for p in window:
-            is_enzyme, used = p in (DECON, RECON), []
+            is_enzyme = p in (DECON, RECON)
+            used: list[Item] = []
             if clean:
                 before = list(ctx)
                 if is_enzyme and not activate(p, ctx, used, add, delete, rng, prefix):
@@ -109,7 +125,7 @@ def run(args):
     return mode, out
 
 
-def oracle():
+def oracle() -> dict[int, list[float]]:
     rows = [line.split("\t") for line in ORACLE.read_text().splitlines()]
     names = [h.split("path:")[-1].rstrip(')"') for h in rows[0]]
     cols = [names.index(k) for k in SPECIES]

@@ -30,7 +30,8 @@ enzyme sheep_die():
 
 enzyme sheep_live():
   consume  sheep(energy)
-  emit     sheep(max(0, energy - $sheep_dmr))
+  when     energy >= 1
+  emit     sheep(energy - $sheep_dmr)
 
 # --- wolves
 
@@ -53,4 +54,5 @@ enzyme wolf_die():
 
 enzyme wolf_live():
   consume  wolf(energy)
-  emit     wolf(max(0, energy - $wolf_dmr))
+  when     energy >= 1
+  emit     wolf(energy - $wolf_dmr)

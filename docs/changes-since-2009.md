@@ -1,0 +1,36 @@
+# Changes since 2009
+
+History, for anyone comparing with the Java version or the dissertation. None of it is needed to use the
+language, and nothing in the simulator or `programs/` depends on it.
+
+## Language
+
+| 2009 | Now |
+|---|---|
+| `COMPLEX(NOOP:tour VALUE(#2 #0))` | `tour(5)` |
+| `IF(AND(EXISTS(MATCH(...)) test) COMPLEX(...))` | `consume` or `keep`, then `when`, then `emit` |
+| `VALUE(#\d{0,16})`, then `GETCHILD($1 1)` | A name |
+| `DENATURE($1)` | `consume` |
+| `IF(RANDOM DENATURE($1) DENATURE($2))` | `consume one` |
+| `ADD`, `LT`, `EQUAL` and so on | `+`, `<`, `==` |
+| `${name}` | `$name` |
+| A pattern for 2 also bound 3 | Exact |
+| `DIVIDE` rounded to nearest, though documented as discarding the remainder | Discards the remainder |
+| No negative numbers: `SUBTRACT` stopped at 0 | Signed; write `max(0, x - y)` to stop at 0 |
+| `AND` and `OR` were both logical and bitwise | `and` and `or` are logical; `&` and `\|` are bitwise |
+| Overflow kept the old value | The reaction fails |
+| `PRINT` to announce a reaction | Reactions are recorded by the engine (Phase 2) |
+| Any enzyme could be built or taken apart as a tree | Enzymes are built by giving a rule its parameters |
+| `APPEND`, `BLOCK`, `DUMMY`, `GETCHILDREVERSE`, `LASTBOUND`, `NOTYET`, `POWER`, `REBIND`, `SHIFTL`, `SHIFTR`, `SQRT`, `XOR` | Removed |
+
+## Programs
+
+| Program | 2009 | Now |
+|---|---|---|
+| Fibonacci | A match for answer 2 could bind answer 3, a shortcut to F(4) | Only consecutive answers join |
+| Oscillator | The force grew with the square of the displacement, so it wasn't harmonic | A true harmonic oscillator |
+| TSP | Found the shortest path through every city, without returning | Finds the shortest round trip |
+| Predation | Energy stopped at 0 because negative numbers didn't exist | A creature with no energy can only die |
+
+Because of these changes, results differ from the saved 2009 runs. `tests/java2009.py` imitates the old
+behaviour for one purpose: checking the engine against a saved Fibonacci run.

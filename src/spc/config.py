@@ -1,0 +1,125 @@
+"""Run configuration: JSON files, checked on load. Described in `docs/configuration.md`."""
+
+import json
+import re
+from pathlib import Path
+from typing import Annotated, Self
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
+from pydantic_core import ErrorDetails
+
+from spc.engine import Limits
+from spc.protein import MAX_INT, MIN_INT
+
+
+class ConfigError(ValueError):
+    """The configuration, or the enzyme file it names, is not usable."""
+
+
+type Constant = Annotated[int, Field(ge=MIN_INT, le=MAX_INT)]
+
+
+def _check_constant_name(name: object) -> object:
+    if not (isinstance(name, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)):
+        raise ValueError("names use letters, digits and '_', and start with a letter")
+    return name
+
+
+def _check_copies(copies: object) -> object:
+    is_constant = isinstance(copies, str) and re.fullmatch(r"\$[A-Za-z][A-Za-z0-9_]*", copies)
+    if not is_constant and (type(copies) is not int or copies < 0):
+        raise ValueError('should be a whole number, or a constant such as "$scale"')
+    return copies
+
+
+type ConstantName = Annotated[str, BeforeValidator(_check_constant_name)]
+
+
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+
+class Infusion(_Section):
+    copies: Annotated[int | str, BeforeValidator(_check_copies)]
+    particles: Annotated[list[str], Field(min_length=1)]
+
+
+class Observation(_Section):
+    name: Annotated[str, Field(min_length=1)]
+    count: str
+
+
+class LimitSettings(_Section):
+    particles: Annotated[int, Field(ge=1)] = Limits.particles
+    size: Annotated[int, Field(ge=1)] = Limits.size
+
+
+class Config(_Section):
+    enzymes: str
+    ticks: Annotated[int, Field(ge=0)]
+    window: Annotated[int, Field(ge=1)]
+    seed: Annotated[int, Field(ge=0)] | None = None
+    constants: dict[ConstantName, Constant] = {}
+    infuse: Annotated[list[Infusion], Field(min_length=1)]
+    observe: list[Observation] = []
+    observe_every: Annotated[int, Field(ge=1)] = 1
+    limits: LimitSettings = LimitSettings()
+
+    @model_validator(mode="after")
+    def _names_differ(self) -> Self:
+        names = [o.name for o in self.observe]
+        for name in names:
+            if names.count(name) > 1:
+                raise ValueError(f"two 'observe' entries are named {name!r}")
+        return self
+
+
+def _no_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    found: dict[str, object] = {}
+    for key, value in pairs:
+        if key in found:
+            raise ConfigError(f"{key!r} appears twice in the same object")
+        found[key] = value
+    return found
+
+
+def parse_config(text: str) -> Config:
+    try:
+        data = json.loads(text, object_pairs_hook=_no_duplicates)
+    except json.JSONDecodeError as problem:
+        where = f"line {problem.lineno}, column {problem.colno}"
+        raise ConfigError(f"not valid JSON: {where}: {problem.msg}") from None
+    if not isinstance(data, dict):
+        raise ConfigError("the file should hold one JSON object: { ... }")
+    try:
+        return Config.model_validate(data)
+    except ValidationError as problems:
+        raise ConfigError("\n".join(map(_describe, problems.errors()))) from None
+
+
+def _describe(problem: ErrorDetails) -> str:
+    where = ""
+    for part in problem["loc"]:
+        if part == "[key]":
+            continue
+        where += f"[{part}]" if isinstance(part, int) else f".{part}" if where else str(part)
+    message = problem["msg"].removeprefix("Value error, ")
+    message = {"missing": "is required", "extra_forbidden": "is not a known setting"}.get(
+        problem["type"], message[:1].lower() + message[1:]
+    )
+    return f"{where}: {message}" if where else message
+
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as problem:
+        reason = getattr(problem, "strerror", None) or "it is not UTF-8 text"
+        raise ConfigError(f"cannot read {path}: {reason}") from None

@@ -24,10 +24,12 @@ from spc.rules import (
     Binding,
     Call,
     Equals,
+    Expr,
     Literal,
     Make,
     Name,
     Outcome,
+    Pattern,
     Rest,
     Rule,
     Shape,
@@ -36,14 +38,14 @@ from spc.rules import (
 )
 
 
-def test_layout_and_comments_do_not_matter():
+def test_layout_and_comments_do_not_matter() -> None:
     tidy = parse_program("enzyme a(n):\n  consume  A(x)  # comment\n  when     x<n\n  emit B(x+1)")
     dense = parse_program("enzyme a(n):consume A(x)when x<n emit B(x+1)")
     assert tidy == dense
     assert parse_program("# nothing here") == {}
 
 
-def test_formatted_layout():
+def test_formatted_layout() -> None:
     source = """\
 enzyme nand(from, to):
   consume one  wire(from, x)  wire(from, y)
@@ -100,7 +102,7 @@ enzyme nand(from, to):
         ("emit @", "unexpected '@'"),
     ],
 )
-def test_errors_in_a_rule(body, message):
+def test_errors_in_a_rule(body: str, message: str) -> None:
     with pytest.raises(ParseError) as error:
         parse_program(f"enzyme test(): {body}")
     assert message in str(error.value)
@@ -119,18 +121,18 @@ def test_errors_in_a_rule(body, message):
         ("enzyme a():\n  emit b(1)\nenzyme b(x, y): emit A()", "line 2, column 8: enzyme b has 2"),
     ],
 )
-def test_errors_between_rules(source, message):
+def test_errors_between_rules(source: str, message: str) -> None:
     with pytest.raises(ParseError) as error:
         parse_program(source)
     assert message in str(error.value)
 
 
-def test_constants():
+def test_constants() -> None:
     rules = parse_program("enzyme a(): emit A($start + 1, $low)", {"start": 20, "low": -3})
     assert str(rules["a"].outcomes[0].emit[0]) == "A(20 + 1, -3)"
 
 
-def test_particles():
+def test_particles() -> None:
     rules = parse_program("enzyme nand(from, to): emit wire(from, to)")
     assert parse_particle("nand(0, 1)", rules) == Protein("nand", 0, 1)
     assert parse_particle("wolf($e / 2, -1)", constants={"e": 9}) == Protein("wolf", 4, -1)
@@ -142,7 +144,7 @@ def test_particles():
             parse_particle(bad)
 
 
-def test_patterns_are_checked_against_enzymes():
+def test_patterns_are_checked_against_enzymes() -> None:
     rules = parse_program("enzyme nand(from, to): emit wire(from, to)")
     assert str(parse_pattern("nand(_, ...)", rules)) == "nand(_, ...)"
     with pytest.raises(ParseError):
@@ -156,7 +158,7 @@ integers = st.one_of(st.integers(-9, 9), st.integers(MIN_INT, MAX_INT))
 
 
 @st.composite
-def expressions(draw, names, depth=3):
+def expressions(draw: st.DrawFn, names: set[str], depth: int = 3) -> Expr:
     kinds = ["literal"] + ["name"] * bool(names)
     if depth:
         kinds += ["make", "call", "not", "minus", "binary", "binary", "binary"]
@@ -185,9 +187,9 @@ def expressions(draw, names, depth=3):
 
 
 @st.composite
-def shapes(draw, names, rests, depth=2):
+def shapes(draw: st.DrawFn, names: set[str], rests: set[str], depth: int = 2) -> Shape:
     """A pattern; names it introduces are added to `names` and `rests`."""
-    parts = []
+    parts: list[Pattern | Rest] = []
     for _ in range(draw(st.integers(0, 3))):
         kind = draw(st.sampled_from(["any", "bind", "literal", "known", "shape"]))
         fresh = f"v{len(names) + len(rests)}"
@@ -197,9 +199,10 @@ def shapes(draw, names, rests, depth=2):
             names.add(fresh)
             parts.append(Bind(fresh))
         elif kind == "known" and names:
-            name = Name(draw(st.sampled_from(sorted(names))))
-            sums = Binary("+", name, Literal(draw(integers)))
-            parts.append(Equals(draw(st.sampled_from([name, sums]))))
+            known: Expr = Name(draw(st.sampled_from(sorted(names))))
+            if draw(st.booleans()):
+                known = Binary("+", known, Literal(draw(integers)))
+            parts.append(Equals(known))
         elif kind == "shape" and depth:
             parts.append(draw(shapes(names, rests, depth - 1)))
         else:
@@ -213,18 +216,20 @@ def shapes(draw, names, rests, depth=2):
 
 
 @st.composite
-def rules(draw, name="rule"):
-    params = draw(st.sampled_from([(), ("p",), ("p", "q")]))
-    names, rests = set(params), set()
+def rules(draw: st.DrawFn, name: str = "rule") -> Rule:
+    params = draw(st.sampled_from(["", "p", "pq"]).map(tuple))
+    names: set[str] = set(params)
+    rests: set[str] = set()
     bindings = []
     for kind in draw(st.lists(st.sampled_from([CONSUME, CONSUME_ONE, KEEP]), max_size=3)):
         count = draw(st.integers(1 + (kind == CONSUME_ONE), 3))
         bindings.append(Binding(kind, tuple(draw(shapes(names, rests)) for _ in range(count))))
 
-    def product():
-        children = draw(st.lists(expressions(names, 2), max_size=3))
-        if rests and draw(st.booleans()):
-            children.append(Spread(draw(st.sampled_from(sorted(rests)))))
+    def product() -> Make:
+        children: list[Expr | Spread] = [*draw(st.lists(expressions(names, 2), max_size=3))]
+        spreads = st.sampled_from([None, *map(Spread, sorted(rests))])
+        if (spread := draw(spreads)) is not None:
+            children.append(spread)
         return Make(draw(labels), tuple(children))
 
     if draw(st.booleans()):
@@ -239,13 +244,13 @@ def rules(draw, name="rule"):
 
 
 @given(expressions(set(), 4))
-def test_expression_round_trip(expr):
+def test_expression_round_trip(expr: Expr) -> None:
     parsed = parse_program(f"enzyme a(): emit out({expr})")["a"]
-    assert parsed.outcomes[0].emit[0].children == (expr,)
+    assert parsed.outcomes[0].emit == (Make("out", (expr,)),)
 
 
 @given(rules("first"), rules("second"))
-def test_program_round_trip(first, second):
+def test_program_round_trip(first: Rule, second: Rule) -> None:
     program = {"first": first, "second": second}
     assert parse_program(format_program(program)) == program
 
@@ -253,12 +258,12 @@ def test_program_round_trip(first, second):
 @given(
     st.recursive(integers, lambda c: st.builds(lambda k: Protein("p", *k), st.lists(c, max_size=3)))
 )
-def test_particle_round_trip(value):
+def test_particle_round_trip(value: int | Protein) -> None:
     particle = Protein("p", value)
     assert parse_particle(str(particle)) == particle
 
 
-def test_reserved_words_cover_the_grammar():
+def test_reserved_words_cover_the_grammar() -> None:
     assert (
         set(FUNCTIONS) | {"and", "or", "not", "enzyme", "consume", "one", "keep", "when", "emit"}
         == RESERVED

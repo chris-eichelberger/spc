@@ -1,0 +1,16 @@
+{
+  "enzymes": "nand_chain.spc",
+  "seed": 1,
+  "ticks": 200,
+  "window": 100,
+  "constants": { "data": 150, "enzyme": 50 },
+  "infuse": [
+    { "copies": "$data", "particles": ["wire(0, 0)", "wire(0, 1)"] },
+    { "copies": "$enzyme", "particles": ["nand(0, 1)", "nand(1, 2)"] }
+  ],
+  "observe": [
+    { "name": "stage 0", "count": "wire(0, _)" },
+    { "name": "stage 1", "count": "wire(1, _)" },
+    { "name": "stage 2", "count": "wire(2, _)" }
+  ]
+}

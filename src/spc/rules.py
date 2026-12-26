@@ -93,7 +93,7 @@ class Binary:
 type Expr = Literal | Name | Make | Call | Unary | Binary
 
 
-def _call(label: str, parts: tuple) -> str:
+def _call(label: str, parts: tuple[object, ...]) -> str:
     return f"{label}({', '.join(map(str, parts))})"
 
 

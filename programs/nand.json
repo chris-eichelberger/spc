@@ -1,0 +1,13 @@
+{
+  "enzymes": "nand_chain.spc",
+  "seed": 1,
+  "ticks": 1000,
+  "window": 100,
+  "infuse": [
+    { "copies": 1000, "particles": ["wire(0, 0)", "wire(0, 1)", "nand(0, 0)"] }
+  ],
+  "observe": [
+    { "name": "zeros", "count": "wire(0, 0)" },
+    { "name": "ones", "count": "wire(0, 1)" }
+  ]
+}

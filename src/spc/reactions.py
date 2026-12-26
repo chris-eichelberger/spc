@@ -59,12 +59,12 @@ def evaluate(expr: Expr, values: Values, rng: Random) -> Protein:
         case Literal(value):
             return Protein(value)
         case Name(name):
-            return values[name]
+            return _one(values[name])
         case Make(label, children):
             parts: list[Protein] = []
             for child in children:
                 if isinstance(child, Spread):
-                    parts.extend(values[child.name])
+                    parts.extend(_several(values[child.name]))
                 else:
                     parts.append(evaluate(child, values, rng))
             return Protein(label, *parts)
@@ -78,9 +78,21 @@ def evaluate(expr: Expr, values: Values, rng: Random) -> Protein:
     return Protein(result)
 
 
+def _one(value: Protein | tuple[Protein, ...]) -> Protein:
+    if isinstance(value, tuple):
+        raise TypeError("a `rest...` name was used as a single value")
+    return value
+
+
+def _several(value: Protein | tuple[Protein, ...]) -> tuple[Protein, ...]:
+    if isinstance(value, Protein):
+        raise TypeError("a single value was used as a `rest...` name")
+    return value
+
+
 def _integer(expr: Expr, values: Values, rng: Random) -> int:
     value = evaluate(expr, values, rng)
-    if not value.is_int:
+    if not isinstance(value.head, int):
         raise Failed(f"{expr} is {value}, not an integer")
     return value.head
 
@@ -147,6 +159,8 @@ def _arithmetic(operator: str, a: int, b: int) -> int:
 
 def match_pattern(pattern: Pattern, protein: Protein, values: Values, rng: Random) -> Values | None:
     """The values including any new names, or None if the protein doesn't fit."""
+    if isinstance(pattern, Shape) and pattern.label != protein.head:
+        return None  # the usual case, so skip the copy
     found = dict(values)
     return found if _fits(pattern, protein, found, rng) else None
 
@@ -167,21 +181,15 @@ def _fits(pattern: Pattern, protein: Protein, values: Values, rng: Random) -> bo
             children = protein.children
             if protein.head != label:
                 return False
-            if parts and isinstance(parts[-1], Rest):
-                parts, rest = parts[:-1], parts[-1]
-                if len(children) < len(parts):
+            for i, part in enumerate(parts):
+                if isinstance(part, Rest):  # always last
+                    remaining = children[i:]
+                    return part.name is None or (
+                        values.setdefault(part.name, remaining) == remaining
+                    )
+                if i == len(children) or not _fits(part, children[i], values, rng):
                     return False
-            elif len(children) != len(parts):
-                return False
-            else:
-                rest = None
-            for part, child in zip(parts, children, strict=False):
-                if not _fits(part, child, values, rng):
-                    return False
-            if rest is None or rest.name is None:
-                return True
-            remaining = children[len(parts) :]
-            return values.setdefault(rest.name, remaining) == remaining
+            return len(children) == len(parts)
     raise TypeError(f"not a pattern: {pattern!r}")
 
 
@@ -202,6 +210,9 @@ class Window:
                 self._held[i] = True
                 return i, found
         return None
+
+    def is_held(self, position: int) -> bool:
+        return self._held[position]
 
     def hold(self, position: int) -> None:
         if self._held[position]:
@@ -228,7 +239,7 @@ def activate(
     The caller must hold the enzyme's own particle, if it is in the window, so that it
     cannot bind itself. Returns None, with every binding released, if nothing happened.
     """
-    rule = rules.get(enzyme.head)
+    rule = rules.get(str(enzyme.head))
     if rule is None:
         raise ValueError(f"{enzyme} is not an enzyme")
     if len(enzyme.children) != len(rule.params):
