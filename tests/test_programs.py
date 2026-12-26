@@ -169,27 +169,24 @@ def test_tsp_extends_and_closes_every_path_correctly(n: int) -> None:
 
 
 def test_tsp_refine_destroys_the_longer_tour() -> None:
+    """Or does nothing, if it meets the longer one first."""
     rules = load("tsp")
     tours = [tour(s) for s in itertools.permutations(list(CITIES))]
     for a, b in itertools.product(tours[:12], tours[::7]):
-        expected: Changes | None = ([b], []) if numbers(a)[0] < numbers(b)[0] else None
-        assert attempt(rules, "refine()", a, b) == expected
+        found = [attempt(rules, "refine()", a, b, seed=seed) for seed in range(20)]
+        length_a, length_b = numbers(a)[0], numbers(b)[0]
+        if length_a == length_b:
+            assert found == [None] * 20
+        else:
+            longer = a if length_a > length_b else b
+            assert ([longer], []) in found
+            assert all(changes in (None, ([longer], [])) for changes in found)
 
 
-def test_tsp_finds_the_best_round_trip() -> None:
-    """The enzymes together, in a real compartment, against trying every order."""
-    rules = load("tsp", all_cities=31)
-    made = Compartment(rules, ExactCounts(), 100, random.Random(1))
-    for text in ("extend()", "close()", "refine()"):
-        made.add(parse_particle(text, rules), 200)
-    for city in CITIES:
-        made.add(parse_particle(path([city])), 100)
-    for a, b in itertools.permutations(CITIES, 2):
-        made.add(parse_particle(road(a, b)), 50)
-    for _ in range(1500):
-        made.tick()
-    found = [numbers(str(p))[0] for p, _ in made.store.largest(10**6) if p.head == "tour"]
-    assert min(found) == min(numbers(tour(s))[0] for s in itertools.permutations(CITIES))
+def test_tsp_run_uses_the_right_distances() -> None:
+    text = (ROOT / "programs/tsp.json").read_text()
+    found = re.findall(r"distance\([^)]*\)", text)
+    assert sorted(found) == sorted(road(a, b) for a, b in itertools.permutations(CITIES, 2))
 
 
 @pytest.mark.parametrize(

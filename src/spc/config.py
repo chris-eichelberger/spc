@@ -53,7 +53,14 @@ class Infusion(_Section):
 
 class Observation(_Section):
     name: Annotated[str, Field(min_length=1)]
-    count: str
+    count: str | None = None
+    minimum: str | None = None
+
+    @model_validator(mode="after")
+    def _one_measurement(self) -> Self:
+        if (self.count is None) == (self.minimum is None):
+            raise ValueError("needs either 'count' or 'minimum'")
+        return self
 
 
 class LimitSettings(_Section):

@@ -15,15 +15,15 @@ from spc import __version__
 from spc.config import Config, ConfigError, read_text
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import ParseError, parse_particle, parse_pattern, parse_program
-from spc.observe import CountObserver
+from spc.observe import CountObserver, MinimumObserver, Observer
 from spc.storage import ExactCounts, Storage
 
-type Row = dict[str, int]
+type Row = dict[str, int | None]  # None where there was nothing to measure
 
 
 class Change(TypedDict):
-    first: int
-    last: int
+    first: int | None
+    last: int | None
 
 
 class Summary(TypedDict):
@@ -86,13 +86,18 @@ class Simulation:
                 except (ParseError, LimitReached) as problem:
                     raise ConfigError(f"infuse[{i}].particles[{j}]: {problem}") from None
 
-        self.observers = []
+        self.observers: list[Observer] = []
         for i, item in enumerate(config.observe):
+            kind, observer, text = (
+                ("count", CountObserver, item.count)
+                if item.count is not None
+                else ("minimum", MinimumObserver, item.minimum or "")
+            )
             try:
-                pattern = parse_pattern(item.count, self.rules, constants)
-            except ParseError as problem:
-                raise ConfigError(f"observe[{i}].count: {problem}") from None
-            self.observers.append(CountObserver(item.name, pattern))
+                pattern = parse_pattern(text, self.rules, constants)
+                self.observers.append(observer(item.name, pattern))
+            except ValueError as problem:
+                raise ConfigError(f"observe[{i}].{kind}: {problem}") from None
         self.columns = ["tick", *(o.name for o in self.observers), "particles"]
         self.columns += [f"{name} reactions" for name in self.rules]
         for name in self.columns:
@@ -120,7 +125,7 @@ class Simulation:
                 recent = Counter()
 
     def _row(self, recent: Counter[str]) -> Row:
-        row = {"tick": self.tick}
+        row: Row = {"tick": self.tick}
         row |= {o.name: o.measure(self.store) for o in self.observers}
         row["particles"] = self.store.total
         return row | {f"{name} reactions": recent[name] for name in self.rules}
@@ -151,7 +156,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
     """
     config = simulation.config.model_copy(update={"enzymes": "enzymes.spc"})
     (folder / "enzymes.spc").write_text(simulation.source, encoding="utf-8")
-    _write_json(folder / "config.json", config.model_dump())
+    _write_json(folder / "config.json", config.model_dump(exclude_none=True))
 
     first: Row = {}
     last: Row = {}

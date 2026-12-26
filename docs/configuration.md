@@ -27,18 +27,34 @@ A run is described by a JSON file, which names a file of enzymes written in the
 | `window` | How many particles are sampled each tick. |
 | `infuse` | What is present at the start: this many `copies` of each of the `particles`. |
 | `seed` | Optional. The same seed gives the same results. Without one, a seed is chosen and saved. |
-| `constants` | Optional. Integers used as `$name` in the enzymes, `copies`, `particles` and `count`. |
-| `observe` | Optional. Each entry counts the particles that fit a pattern. |
+| `constants` | Optional. Integers used as `$name` in the enzymes, `copies`, `particles` and `observe`. |
+| `observe` | Optional. What to measure, described below. |
 | `observe_every` | Optional. Measure only every so many ticks. The start and end are always measured. |
 | `limits` | Optional, described below. |
 
 Unknown settings, wrong types and mistakes in particles or patterns are reported before the run starts.
 
+## What to measure
+
+Each entry in `observe` has a name and one measurement:
+
+```json
+"observe": [
+  { "name": "tours", "count": "tour(...)" },
+  { "name": "shortest tour", "minimum": "tour(length, ...)" }
+]
+```
+
+- `count` is how many particles fit the pattern.
+- `minimum` is the smallest value found in one place. The pattern gives a name to that place, and to nothing
+  else. Values that aren't integers are ignored. While nothing fits there is no minimum, so it is blank in
+  `series.csv`, `null` in `summary.json` and `-` on screen.
+
 ## What happens in a tick
 
 1. Up to `window` particles are drawn at random, without replacement.
-2. Each enzyme among them gets one turn, in the order drawn, and can bind only what is in the window. One
-   that another enzyme has already bound loses its turn.
+2. Each enzyme among them gets one turn, in the order drawn, and can bind only what is in the window. It
+   starts looking from a random place there. An enzyme that another enzyme has already bound loses its turn.
 3. All the changes are applied together, so new particles can take part from the next tick.
 
 ## Limits

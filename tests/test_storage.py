@@ -44,6 +44,13 @@ def test_count_and_largest() -> None:
     assert store.largest(2) == [(B, 5), (C, 4)]
 
 
+def test_minimum() -> None:
+    values = {A: 5, B: None, C: -2}
+    assert filled(A=3, B=5, C=4).minimum(values.get) == -2
+    assert filled(A=1, B=1).minimum(values.get) == 5
+    assert filled(B=1).minimum(values.get) is None
+
+
 def test_sampling_is_without_replacement_and_leaves_the_store_alone() -> None:
     store = filled(A=3, B=2)
     assert Counter(store.sample(99, random.Random(0))) == {A: 3, B: 2}

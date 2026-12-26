@@ -32,8 +32,9 @@ A rule has these lines, in this order. Only the first is always needed.
 
 - Particles on a line are separated by spaces; values inside a particle, by commas.
 - `consume` and `keep` lines can be repeated and mixed. They bind from left to right and top to bottom,
-  each taking the first free particle that fits. If a later one then finds nothing, the enzyme goes back and
-  tries other particles, so it reacts if any combination in its surroundings fits.
+  each taking a free particle that fits, chosen at random. If a later one then finds nothing, the enzyme goes
+  back and tries other particles, so it finds a combination if there is one in its surroundings.
+- If no `when` is true, the enzyme does nothing more in this tick. It doesn't look for other particles.
 - For several outcomes, repeat `when` and `emit`. The first true `when` is used and the rest are ignored.
   A `when` with no `emit` just consumes.
 - `#` starts a comment. Line breaks and indentation don't matter.

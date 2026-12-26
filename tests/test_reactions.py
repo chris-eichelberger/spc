@@ -198,7 +198,7 @@ def test_equal_particles_are_bound_separately() -> None:
 
 
 def test_later_patterns_use_earlier_names() -> None:
-    result, _ = react("keep A(n) consume A(n + 1)", "A(1)", "A(3)", "A(2)")
+    result, _ = react("keep A(n) consume A(n + 1)", "A(1)", "A(5)", "A(2)")
     assert result == (["A(2)"], [])
 
 
@@ -207,14 +207,34 @@ def test_other_combinations_are_tried_before_giving_up() -> None:
     assert result == (["A(2)"], [])
 
 
-def test_the_first_combination_in_window_order_is_used() -> None:
-    result, _ = react("consume A(n) keep B(n)", "A(3)", "B(2)", "A(2)", "B(3)")
-    assert result == (["A(3)"], [])
+def test_particles_are_chosen_fairly() -> None:
+    """Each particle is as likely as any other, so a kind with three copies gets three shares."""
+    rng, chosen = random.Random(1), Counter[str]()
+    for _ in range(4000):
+        result, _ = react("consume A(_)", "A(1)", "B(0)", "A(1)", "A(2)", "A(1)", rng=rng)
+        assert result is not None
+        chosen.update(result[0])
+    # A(1) also gets the turns that start at B(0), as it comes next.
+    assert chosen["A(2)"] / 4000 == pytest.approx(1 / 5, abs=0.03)
 
 
 def test_a_false_condition_is_not_retried() -> None:
     """Otherwise an enzyme could keep rolling `chance` until it won."""
-    assert react("consume A(n) when n == 2", "A(1)", "A(2)")[0] is None
+    rng = random.Random(1)
+    won = sum(
+        react("consume A(n) when n == 2", "A(1)", "A(2)", rng=rng)[0] is not None
+        for _ in range(2000)
+    )
+    assert won / 2000 == pytest.approx(1 / 2, abs=0.05)
+
+
+def test_one_false_condition_does_not_stop_every_equal_enzyme() -> None:
+    rules = parse_program("enzyme test(): consume A(n) when n == 2")
+    enzyme, rng = parse_particle("test()", rules), random.Random(1)
+    window = Window([Protein("A", 1), Protein("A", 2)])
+    reactions = [activate(rules, enzyme, window, rng) for _ in range(30)]
+    assert sum(r is not None for r in reactions) == 1
+    assert window.free() == [Protein("A", 1)]
 
 
 def test_reacts_exactly_when_some_combination_fits() -> None:

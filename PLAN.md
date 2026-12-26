@@ -223,12 +223,16 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-Configure TSP-4/5, predation, the oscillator and the kinetics curves; NAND already runs. Add replicated runs
-with confidence bands.
+Configure predation, the oscillator and the kinetics curves; NAND already runs. Add replicated runs with
+confidence bands.
 
 **Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
 waits for two answers, so each answer has exactly one use and none can be stranded. 100 copies of query(5)
-settle in about 265 ticks. Phase 6 has measurements of what limits that.
+settle in about 230 ticks. Phase 6 has measurements of what limits that.
+
+**TSP (done):** five cities, the same ones as 2009. In 100 of 100 runs, all that remained were copies of the
+shortest round trip, 2,013, within 360 ticks. In 2009, 12 paths were unfinished and 9 of 202 tours were outside the best group
+after 3,000 ticks, for trips that don't return home. More cities would use the same enzymes.
 
 Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
 consistency, and stays in tests.
@@ -279,19 +283,36 @@ the first real evidence for or against separability. The capped sample must also
 with its error against exact storage measured at several caps, including how often it loses a rare best
 answer.
 
-**Measured so far** (`spikes/window_scaling.py`, Fibonacci(5), 8 runs each). Two things limited settling:
+**Measured so far** (`spikes/window_scaling.py`, Fibonacci(5), 8 runs each). Three things limit settling:
 
 1. *Taking the first fit (fixed).* `join()` bound the first sum it met and gave up if that sum's answers were
    missing, even when another sum was ready. Enzymes now try other particles until every pattern fits. With
    100 queries and everything in the window, settling fell from about 87 ticks to 20, and from about 30 s to
    0.2 s.
-2. *The window (still there).* With 100 queries, windows of 50, 100, 200 and 400 settle in about 1,360, 264,
-   88 and 40 ticks. With the window fixed at 100, going from 100 to 300 queries takes 264 to 2,094 ticks. The
+2. *The window (still there).* With 100 queries, windows of 50, 100, 200 and 400 settle in about 930, 230,
+   86 and 39 ticks. With the window fixed at 100, going from 100 to 300 queries takes 230 to 2,170 ticks. The
    slow part is the end: the last sum and its two answers must be drawn together, which takes about
    (population / window)³ ticks. Measurements match that within their error.
 
 So the window must grow with the population. The search makes that affordable: 100, 200 and 400 queries with
-matching windows all settle in about 265 ticks, and take 0.3, 0.5 and 0.9 seconds.
+matching windows all settle in 230 to 250 ticks, and take 0.3, 0.5 and 0.9 seconds.
+
+3. *Everyone trying the same thing (fixed).* In a tick, equal enzymes all searched in the same order. If the
+   first choice fitted but its `when` was false, they all picked it again and all failed. Each enzyme now
+   starts looking from a random place in the window.
+
+| Program | Before | Random start |
+|---|---|---|
+| TSP, window 100 / 200 / 400: ticks to settle | 2,624 / 2,374 / 2,340 | 666 / 315 / 162 |
+| NAND: share of ones (theory 0.618) | 0.6185 ± 0.0004 | 0.6182 ± 0.0004 |
+| NAND chain: ticks to finish | 100 ± 3 | 102 ± 4 |
+| Fibonacci, window 100: ticks to settle | 244 ± 13 | 226 ± 8 |
+| Predation: sheep after 60 ticks | 219.2 ± 0.4 | 221.9 ± 0.4 |
+| Predation, fast-growing grass: sheep after 4,000 ticks | 522 ± 5 | 605 ± 6 |
+
+Only programs whose `when` depends on the particles chosen are affected, as expected: NAND and Fibonacci's
+`join()` have no `when`. Predation changes because weak sheep and short grass no longer block every copy of
+an enzyme for the whole tick. A tick usually takes about 5 to 20% longer.
 
 About the search:
 - Equal particles are tried only once, and equal enzymes don't repeat a failed search in the same tick.

@@ -1,7 +1,7 @@
 """Running a rule: binding particles from a window, and working out what changes."""
 
 import logging
-from bisect import insort
+from bisect import bisect_left, insort
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -219,11 +219,13 @@ class Window:
     ) -> tuple[list[int], Values] | None:
         """Hold one free particle for each pattern. Returns their positions and the new values.
 
-        Particles are tried in window order, going back to try others until every pattern fits.
-        If nothing works, nothing is held.
+        The search starts at a random place and goes round from there, trying other particles until
+        every pattern fits. If nothing works, nothing is held.
         """
         if enzyme in self._stuck:
             return None
+        # If equal enzymes all made the same choice, one false `when` would stop them all.
+        self._start = int(rng.random() * len(self.particles))
         self._tries_left = self.tries
         self._gave_up = False
         found = self._search(patterns, values, rng)
@@ -255,15 +257,21 @@ class Window:
         return None
 
     def _candidates(self, pattern: Pattern, values: Values, rng: Random) -> list[int]:
-        """The first free particle of each kind that might fit, in window order."""
+        """The next free particle of each kind that might fit, going round from the start."""
         match pattern:
             case Shape(label):
                 kinds = self._free.get(label, {}).values()
-                return sorted(positions[0] for positions in kinds if positions)
+                following = [self._next(positions) for positions in kinds if positions]
+                return sorted(following, key=lambda p: (p < self._start, p))
             case Equals(expr):
                 wanted = evaluate(expr, values, rng)
-                return self._free.get(wanted.head, {}).get(wanted, [])[:1]
+                positions = self._free.get(wanted.head, {}).get(wanted)
+                return [self._next(positions)] if positions else []
         raise TypeError(f"{pattern} cannot stand for a whole particle")
+
+    def _next(self, positions: list[int]) -> int:
+        """The first of these positions at or after the start, or else the first of all."""
+        return positions[bisect_left(positions, self._start) % len(positions)]
 
     def is_held(self, position: int) -> bool:
         return self._held[position]

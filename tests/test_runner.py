@@ -31,6 +31,11 @@ def simulation(**changes: object) -> Simulation:
     return Simulation(parse_config(json.dumps(BASE | changes)), SOURCE)
 
 
+def counts(made: Simulation) -> list[dict[str, int]]:
+    """Every row, for runs whose measurements are never blank."""
+    return [{k: v for k, v in row.items() if v is not None} for row in made.rows()]
+
+
 def read_series(folder: Path) -> list[dict[str, int]]:
     with (folder / "series.csv").open() as file:
         return [{k: int(v) for k, v in row.items()} for row in csv.DictReader(file)]
@@ -45,7 +50,7 @@ def config_file(tmp_path: Path) -> Path:
 
 
 def test_rows() -> None:
-    rows = list(simulation().rows())
+    rows = counts(simulation())
     assert [r["tick"] for r in rows] == list(range(11))
     assert rows[0] == {"tick": 0, "start": 30, "particles": 60, "bump reactions": 0}
     assert all(r["particles"] == 60 for r in rows)
@@ -53,11 +58,42 @@ def test_rows() -> None:
 
 
 def test_observing_less_often_still_counts_every_reaction() -> None:
-    every = list(simulation().rows())
-    some = list(simulation(observe_every=4).rows())
+    every = counts(simulation())
+    some = counts(simulation(observe_every=4))
     assert [r["tick"] for r in some] == [0, 4, 8, 10]
     assert sum(r["bump reactions"] for r in some) == sum(r["bump reactions"] for r in every)
     assert some[-1]["start"] == every[-1]["start"]
+
+
+def test_minimum() -> None:
+    changes = {
+        "infuse": [
+            {"copies": 1, "particles": ["A(7)", "A(-2)", "A(x())", "B(3, A(9))", "bump(1)"]}
+        ],
+        "ticks": 3,
+        "observe": [
+            {"name": "A", "minimum": "A(n)"},
+            {"name": "inside B", "minimum": "B(_, A(n))"},
+            {"name": "none", "minimum": "C(n, ...)"},
+        ],
+    }
+    rows = list(simulation(**changes).rows())
+    assert [rows[0][name] for name in ("A", "inside B", "none")] == [-2, 9, None]
+    assert [row["none"] for row in rows] == [None] * 4
+
+
+def test_a_blank_minimum_in_the_results(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "bump.spc").write_text(SOURCE)
+    path = tmp_path / "bump.json"
+    path.write_text(json.dumps(BASE | {"observe": [{"name": "least", "minimum": "C(n)"}]}))
+    assert main(["run", str(path), "--out", str(tmp_path / "out")]) == 0
+    folder = tmp_path / "out/bump-001"
+    assert capsys.readouterr().out.split("least")[1].split()[:2] == ["-", "-"]
+    assert "0,,60,0" in (folder / "series.csv").read_text().splitlines()
+    observed = json.loads((folder / "summary.json").read_text())["observed"]
+    assert observed == {"least": {"first": None, "last": None}}
+    saved = json.loads((folder / "config.json").read_text())
+    assert saved["observe"] == [{"name": "least", "minimum": "C(n)"}]
 
 
 def test_seeds() -> None:
@@ -99,7 +135,7 @@ def test_shipped_configurations_run(path: Path) -> None:
 def test_the_guide_example_runs() -> None:
     text = (ROOT / "docs/configuration.md").read_text().split("```json\n")[1].split("```")[0]
     source = (ROOT / "programs/nand_chain.spc").read_text()
-    assert [r["stage 1"] for r in Simulation(parse_config(text), source).rows()][-1] > 0
+    assert counts(Simulation(parse_config(text), source))[-1]["stage 1"] > 0
 
 
 # --- results folders
@@ -240,6 +276,14 @@ def test_interrupting_keeps_results(
         ({"infuse": [{"copies": 1, "particles": ["bump()"]}]}, "enzyme bump has 1 parameters"),
         ({"limits": {"particles": 9}}, "infuse[0].particles[0]: there would be more than 9"),
         ({"observe": [{"name": "x", "count": "A"}]}, "observe[0].count: line 1"),
+        ({"observe": [{"name": "x"}]}, "observe[0]: needs either 'count' or 'minimum'"),
+        (
+            {"observe": [{"name": "x", "count": "A(_)", "minimum": "A(n)"}]},
+            "observe[0]: needs either 'count' or 'minimum'",
+        ),
+        ({"observe": [{"name": "x", "minimum": "A(_)"}]}, "observe[0].minimum: give a name"),
+        ({"observe": [{"name": "x", "minimum": "A(m, n)"}]}, "observe[0].minimum: give a name"),
+        ({"observe": [{"name": "x", "minimum": "A"}]}, "observe[0].minimum: line 1"),
         ({"observe": [{"name": "tick", "count": "A(_)"}]}, "'tick' is the name of a built-in"),
         ({"observe": [{"name": "x", "count": "A(_)"}] * 2}, "two 'observe' entries are named 'x'"),
     ],

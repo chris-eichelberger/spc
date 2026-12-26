@@ -1,14 +1,25 @@
 """Measurements taken from a compartment during a run."""
 
 import random
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Protocol
 
 from spc.protein import Protein
 from spc.reactions import match_pattern
-from spc.rules import Pattern
+from spc.rules import Bind, Pattern, Rest, Shape
 from spc.storage import Storage
 
 _UNUSED = random.Random(0)  # patterns cannot contain `chance`
+
+
+class Observer(Protocol):
+    @property
+    def name(self) -> str: ...
+
+    def measure(self, store: Storage) -> int | None:
+        """The measurement, or None if there is nothing to measure."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,3 +34,35 @@ class CountObserver:
             return match_pattern(self.pattern, particle, {}, _UNUSED) is not None
 
         return store.count(fits)
+
+
+class MinimumObserver:
+    """The smallest integer that a pattern's one named value takes, as in `tour(length, ...)`."""
+
+    def __init__(self, name: str, pattern: Pattern) -> None:
+        names = list(_names(pattern))
+        if len(names) != 1:
+            raise ValueError("give a name to the one value to compare, as in tour(length, ...)")
+        self.name = name
+        self.pattern = pattern
+        self._value_name = names[0]
+
+    def measure(self, store: Storage) -> int | None:
+        def value(particle: Protein) -> int | None:
+            found = match_pattern(self.pattern, particle, {}, _UNUSED)
+            match found and found[self._value_name]:
+                case Protein(head=int(number)):
+                    return number
+            return None
+
+        return store.minimum(value)
+
+
+def _names(pattern: Pattern | Rest) -> Iterator[str]:
+    """The names a pattern gives to single values."""
+    match pattern:
+        case Bind(name):
+            yield name
+        case Shape(_, children):
+            for child in children:
+                yield from _names(child)

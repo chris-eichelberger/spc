@@ -1,5 +1,6 @@
 """Whole runs against theory, and against a run saved from the 2009 Java program."""
 
+import itertools
 import statistics
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -20,8 +21,13 @@ def simulate(name: str, **changes: object) -> Simulation:
     return load(path, parse_config(path.read_text()).model_copy(update=changes))
 
 
+def counts(simulation: Simulation) -> list[dict[str, int]]:
+    """Every row, for runs whose measurements are never blank."""
+    return [{k: v for k, v in row.items() if v is not None} for row in simulation.rows()]
+
+
 def share_of_ones(seed: int) -> float:
-    rows = [r for r in simulate("nand", seed=seed).rows() if r["tick"] > 300]
+    rows = [r for r in counts(simulate("nand", seed=seed)) if r["tick"] > 300]
     return statistics.mean(r["ones"] / (r["ones"] + r["zeros"]) for r in rows)
 
 
@@ -34,7 +40,7 @@ def test_nand_settles_at_the_golden_ratio() -> None:
 
 
 def test_nand_chain_moves_everything_to_the_last_stage() -> None:
-    last = list(simulate("nand_chain", ticks=400, observe_every=400).rows())[-1]
+    last = counts(simulate("nand_chain", ticks=400, observe_every=400))[-1]
     # A lone wire has no partner, so one can be left behind at each stage.
     assert last["stage 0"] <= 1
     assert last["stage 1"] <= 1
@@ -51,6 +57,33 @@ def test_fibonacci_settles_on_its_answer() -> None:
     with ProcessPoolExecutor(WORKERS) as pool:
         for final in pool.map(settled_fibonacci, range(16)):
             assert final == {"answer(5, 5)": 100, "split()": 100, "join()": 100}
+
+
+def finished_tsp(seed: int) -> tuple[list[int | None], list[list[int]], dict[tuple[int, int], int]]:
+    """The shortest tour at each measurement, the tours at the end, and the distances."""
+    simulation = simulate("tsp", seed=seed, observe_every=50)
+    shortest = [row["shortest tour"] for row in simulation.rows()]
+    final: dict[str | int, list[list[int]]] = {}
+    for particle, _ in simulation.store.largest(10**6):
+        numbers = [int(str(child)) for child in particle.children]
+        final.setdefault(particle.head, []).append(numbers)
+    assert "path" not in final
+    return shortest, final["tour"], {(a, b): length for a, b, length in final["distance"]}
+
+
+def test_tsp_ends_with_only_the_shortest_round_trip() -> None:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        for shortest, tours, distances in pool.map(finished_tsp, range(8)):
+            cities = {a for a, _ in distances}
+            best = min(
+                sum(distances[road] for road in itertools.pairwise([*trip, trip[0]]))
+                for trip in itertools.permutations(cities)
+            )
+            assert shortest[0] is None
+            assert shortest[-1] == best
+            for length, *stops in tours:
+                assert length == best
+                assert sorted(stops) == sorted(cities)
 
 
 def saved_java_run() -> tuple[list[str], dict[int, list[int]]]:

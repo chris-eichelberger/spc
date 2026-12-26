@@ -1,0 +1,29 @@
+{
+  "enzymes": "tsp.spc",
+  "seed": 1,
+  "ticks": 500,
+  "window": 200,
+  "constants": { "all_cities": 31 },
+  "infuse": [
+    { "copies": 200, "particles": ["extend()", "close()", "refine()"] },
+    {
+      "copies": 100,
+      "particles": ["path(1, 1, 0, 1)", "path(2, 2, 0, 2)", "path(4, 4, 0, 4)", "path(8, 8, 0, 8)", "path(16, 16, 0, 16)"]
+    },
+    {
+      "copies": 50,
+      "particles": [
+        "distance(1, 2, 510)", "distance(1, 4, 424)", "distance(1, 8, 632)", "distance(1, 16, 721)",
+        "distance(2, 1, 510)", "distance(2, 4, 283)", "distance(2, 8, 583)", "distance(2, 16, 316)",
+        "distance(4, 1, 424)", "distance(4, 2, 283)", "distance(4, 8, 316)", "distance(4, 16, 316)",
+        "distance(8, 1, 632)", "distance(8, 2, 583)", "distance(8, 4, 316)", "distance(8, 16, 447)",
+        "distance(16, 1, 721)", "distance(16, 2, 316)", "distance(16, 4, 316)", "distance(16, 8, 447)"
+      ]
+    }
+  ],
+  "observe": [
+    { "name": "unfinished paths", "count": "path(...)" },
+    { "name": "tours", "count": "tour(...)" },
+    { "name": "shortest tour", "minimum": "tour(length, ...)" }
+  ]
+}

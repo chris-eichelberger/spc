@@ -28,6 +28,10 @@ class Storage(Protocol):
         """How many particles pass a test."""
         ...
 
+    def minimum(self, value: Callable[[Protein], int | None]) -> int | None:
+        """The smallest value of any particle, leaving out those whose value is None."""
+        ...
+
     def largest(self, limit: int) -> list[tuple[Protein, int]]:
         """The most common kinds of particle, with their counts, most common first."""
         ...
@@ -67,6 +71,9 @@ class ExactCounts:
 
     def count(self, fits: Callable[[Protein], bool]) -> int:
         return sum(copies for particle, copies in self._counts.items() if fits(particle))
+
+    def minimum(self, value: Callable[[Protein], int | None]) -> int | None:
+        return min((v for p in self._counts if (v := value(p)) is not None), default=None)
 
     def largest(self, limit: int) -> list[tuple[Protein, int]]:
         return self._counts.most_common(limit)

@@ -16,6 +16,10 @@ def _whole_number(text: str) -> int:
     return int(text)
 
 
+def _shown(measurement: int | None) -> str:
+    return "-" if measurement is None else f"{measurement:,}"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="spc", description="Simulated Protein Computing")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -52,7 +56,7 @@ def run_command(args: argparse.Namespace) -> int:
         width = max(len("observed"), *(len(name) for name, _, _ in rows))
         print(f"\n{'observed':<{width}}  {'first':>10}  {'last':>10}")
         for name, first, last in rows:
-            print(f"{name:<{width}}  {first:>10,}  {last:>10,}")
+            print(f"{name:<{width}}  {_shown(first):>10}  {_shown(last):>10}")
     print(f"\nSaved in {folder}")
     if cut_short := summary["searches_cut_short"]:
         counts = ", ".join(f"{name} {count:,}" for name, count in cut_short.items())
