@@ -58,8 +58,20 @@ tours (325 distinct):
 | 50 | 6,759 | 100% |
 | *plain count per species* | *325 entries* | *100%* |
 
-A plain count per species is smaller, exact and faster here. Lossy storage could still pay off if the
-number of distinct species explodes, so it stays on the research list, not in the core.
+A plain count per species is smaller and exact here. But 325 species is a toy case, so I also tested
+populations where almost every particle is distinct ([`spikes/ngram_storage.py`](spikes/ngram_storage.py),
+12-city tours, 100,000 particles):
+
+| Tree depth | Tree size vs. storing everything | Sampled tours that are valid |
+|---:|---:|---:|
+| 3 | 0.03× | 0% |
+| 5 | 0.31× | 0% |
+| 7 | 1.29× | 7% |
+| 9 | 2.04× | 95% |
+
+At every depth tried, the tree was either smaller than the data and useless, or usable and larger than
+the data. Random tours are a hard case; populations with more repeated structure would compress better.
+Section 5 describes the storage plan that follows from this.
 
 **What this means for the published claims**
 
@@ -74,7 +86,7 @@ number of distinct species explodes, so it stays on the research list, not in th
 | Keep | Change | Drop |
 |---|---|---|
 | Enzymes as tree programs | XML → JSON | All XML, the `spcpp_*` macros, XML tree viewers |
-| `MATCH`, `EMIT`, `DENATURE`, `$1` | n-gram tree → count per species | `TwoStageHash`, `Tree`, `Expression`, other utilities |
+| `MATCH`, `EMIT`, `DENATURE`, `$1` | n-gram tree → swappable storage, exact counts first | `TwoStageHash`, `Tree`, `Expression`, other utilities |
 | The operator set | Matching → exact by default, explicit wildcards | `NOTYET` (patterns become their own syntax) |
 | The shorthand notation | Compile-time debug flags → tracing and logs | Swing GUI, Java 3D, Batik, Ant |
 | Tick: infuse, react, diffuse, observe | Global randomness → one seed per run | Tag/back-substitution of declared enzymes |
@@ -139,6 +151,7 @@ src/spc/
   language.py    parser and printer for .spc
   matching.py    patterns and binding
   operators.py   one small function per operator
+  storage.py     what a compartment holds: the interface and its versions
   engine.py      a compartment and its tick
   space.py       compartments, diffusion, membranes   (Phase 4)
   config.py      JSON loading and validation
@@ -148,13 +161,31 @@ programs/        ported experiments (.json + .spc)
 tests/
 ```
 
-- **Species, not particles.** Identical proteins are one entry with a count.
 - **A reaction is all or nothing.** It binds everything and commits, or releases everything.
 - **Counts never go negative**, and any program can be flagged as mass-conserving and checked every tick.
 - **Reproducible.** Same config and seed give the same output, including in parallel (one random stream
   per compartment).
 - **Dependencies:** `numpy`, `pydantic`, `matplotlib`; for development `pytest`, `hypothesis`, `ruff`.
   All managed by `uv`, with `requires-python = ">=3.14"`.
+
+### Storage
+
+Probabilistic storage remains a goal, for problems too large to hold exactly. The *possible* species may
+be astronomically many, but the species *present* can never outnumber the particles, so exact storage goes
+further than the N! blow-up of the early rule-based version suggests.
+
+The engine only uses a small interface (add, remove, sample a window, count matches, total), so the
+storage behind it can be swapped per run:
+
+| Version | Loses | Phase |
+|---|---|---|
+| **Exact counts**: one entry and a count per species | Nothing | 2 |
+| **Shared subtrees**: repeated parts stored once | Nothing | 5 |
+| **Capped random sample**: fixed memory, each kept particle stands for many | Rare species; error can be estimated and shrinks as the cap rises | 5 |
+| **N-grams / tree-aware statistics** | Links between distant parts; invents particles that never existed | 6, experiment |
+
+Exact storage is the reference the others are measured against. Under a capped sample, mass is conserved
+on average rather than on every tick, so the strict per-tick check applies to exact storage only.
 
 ## 6. Phases
 
@@ -172,13 +203,14 @@ finding 9.
 has tests, and a mask for 2 does not bind 3.
 
 ### Phase 2: One compartment
-The tick loop, JSON configuration, observers and CLI. Also a test-only "2009 mode" that reproduces
-findings 1–4, so the general engine can be checked against your saved data and not just my hard-coded
-replay.
+The storage interface with exact counts behind it, the tick loop, JSON configuration, observers and CLI.
+Also a test-only "2009 mode" that reproduces findings 1–4, so the general engine can be checked against
+your saved data and not just my hard-coded replay.
 **Done when**
 - 2009 mode matches the saved Fibonacci(5) run across replicates;
 - the corrected engine reaches 0.62 / 0.38 on NAND;
-- conservation tests pass on randomly generated programs.
+- conservation tests pass on randomly generated programs;
+- the engine touches storage only through the interface.
 
 ### Phase 3: Bring back the experiments
 Port chained NAND, Fibonacci, TSP-4/5, predation, the oscillator and the kinetics curves. Add replicated
@@ -197,14 +229,19 @@ its enzymes split across compartments.
 Profile first. Then, in order: index which species can bind which site; fire many identical reactions at
 once; run compartments in parallel, comparing free-threaded Python 3.14 with processes. Rust is a
 fallback only if profiling demands it.
+
+Also add the two larger-scale storage versions: shared subtrees, then the capped random sample.
 **Done when** there is a measured scaling curve: work per second against compartments and cores. That is
-the first real evidence for or against separability.
+the first real evidence for or against separability. The capped sample must also hold its memory limit,
+with its error against exact storage measured at several caps, including how often it loses a rare best
+answer.
 
 ### Phase 6: Research, pick by interest
 - Fixed-size window versus Gillespie-style event timing. The window caps reactions per tick, which may
   itself cause part of the saturation in the kinetics curves.
 - Shape- and size-dependent diffusion, where the 2010 work stopped.
-- Lossy storage, for problems whose species count really explodes.
+- N-grams and tree-aware statistics, both as storage for very large, repetitive populations and as a
+  source of mutation, since they produce plausible new particles.
 - Evolving enzymes instead of writing them by hand.
 - A visual viewer for spatial runs.
 
@@ -212,6 +249,8 @@ the first real evidence for or against separability.
 
 - **Performance.** Pure Python may be slow for large programs. Phases 2–3 only need the 2009 scale (about
   100–1,000 particles sampled per tick); Phase 5 handles the rest.
+- **A capped sample can drop rare species**, perhaps the best tour. Options include protecting chosen
+  species from thinning.
 - **Corrected results may be less flattering.** Better to learn that in Phase 3 than after Phase 5.
 - **Thin test data.** Most saved outputs are single runs, and some may predate the final version of their
   program. The Fibonacci run is the only one I've validated.
@@ -226,3 +265,6 @@ Still open; I've assumed the first option each time.
    permanently, for example to support published figures.
 
 **Decided 2026-12-26:** enzyme code lives in plain-text `.spc` files; all configuration is JSON.
+
+**Decided 2026-12-26:** storage is swappable: exact counts first, then a capped random sample. N-grams
+stay an experiment.
