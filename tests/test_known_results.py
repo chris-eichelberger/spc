@@ -86,6 +86,22 @@ def test_tsp_ends_with_only_the_shortest_round_trip() -> None:
                 assert sorted(stops) == sorted(cities)
 
 
+def predation(seed: int) -> list[dict[str, int]]:
+    return counts(simulate("predation", seed=seed, ticks=1000, observe_every=10))
+
+
+def test_wolves_and_sheep_live_together() -> None:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        for rows in pool.map(predation, range(8)):
+            assert min(row["sheep"] for row in rows) >= 5
+            assert min(row["wolves"] for row in rows) >= 30
+            # The first boom in sheep feeds one in wolves.
+            sheep_peak, wolf_peak = (
+                max(rows[:50], key=lambda row: row[name])["tick"] for name in ("sheep", "wolves")
+            )
+            assert sheep_peak < wolf_peak
+
+
 def saved_java_run() -> tuple[list[str], dict[int, list[int]]]:
     header, *rows = (ROOT / "tests/data/fibonacci5_java_2009.tsv").read_text().splitlines()
     names = header.split("\t")[1:]

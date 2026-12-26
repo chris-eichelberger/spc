@@ -36,26 +36,38 @@ class CountObserver:
         return store.count(fits)
 
 
-class MinimumObserver:
-    """The smallest integer that a pattern's one named value takes, as in `tour(length, ...)`."""
+class _ValueObserver:
+    """Reads the integer that a pattern's one named value takes, as in `tour(length, ...)`."""
 
     def __init__(self, name: str, pattern: Pattern) -> None:
         names = list(_names(pattern))
         if len(names) != 1:
-            raise ValueError("give a name to the one value to compare, as in tour(length, ...)")
+            raise ValueError("give a name to the one value to use, as in tour(length, ...)")
         self.name = name
         self.pattern = pattern
         self._value_name = names[0]
 
-    def measure(self, store: Storage) -> int | None:
-        def value(particle: Protein) -> int | None:
-            found = match_pattern(self.pattern, particle, {}, _UNUSED)
-            match found and found[self._value_name]:
-                case Protein(head=int(number)):
-                    return number
-            return None
+    def value(self, particle: Protein) -> int | None:
+        """None if the particle doesn't fit, or the value isn't an integer."""
+        found = match_pattern(self.pattern, particle, {}, _UNUSED)
+        match found and found[self._value_name]:
+            case Protein(head=int(number)):
+                return number
+        return None
 
-        return store.minimum(value)
+
+class MinimumObserver(_ValueObserver):
+    """The smallest value, or None if nothing fits."""
+
+    def measure(self, store: Storage) -> int | None:
+        return store.minimum(self.value)
+
+
+class SumObserver(_ValueObserver):
+    """The values of all the particles that fit, added up."""
+
+    def measure(self, store: Storage) -> int:
+        return store.sum(self.value)
 
 
 def _names(pattern: Pattern | Rest) -> Iterator[str]:

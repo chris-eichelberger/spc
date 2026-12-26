@@ -41,13 +41,14 @@ Each entry in `observe` has a name and one measurement:
 ```json
 "observe": [
   { "name": "tours", "count": "tour(...)" },
-  { "name": "shortest tour", "minimum": "tour(length, ...)" }
+  { "name": "shortest tour", "minimum": "tour(length, ...)" },
+  { "name": "wolf energy", "sum": "wolf(energy)" }
 ]
 ```
 
 - `count` is how many particles fit the pattern.
-- `minimum` is the smallest value found in one place. The pattern gives a name to that place, and to nothing
-  else. Values that aren't integers are ignored. While nothing fits there is no minimum, so it is blank in
+- `minimum` is the smallest value found in one place, and `sum` is all the values there added up. The pattern
+  gives a name to that place, and to nothing else. Values that aren't integers are ignored. While nothing fits there is no minimum, so it is blank in
   `series.csv`, `null` in `summary.json` and `-` on screen.
 
 ## What happens in a tick

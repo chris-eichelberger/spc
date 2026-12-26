@@ -82,6 +82,17 @@ def test_minimum() -> None:
     assert [row["none"] for row in rows] == [None] * 4
 
 
+def test_sum() -> None:
+    changes = {
+        "infuse": [{"copies": 3, "particles": ["A(7)", "A(-2)", "A(x())", "bump(1)"]}],
+        "observe": [{"name": "A", "sum": "A(n)"}, {"name": "none", "sum": "C(n)"}],
+    }
+    rows = counts(simulation(**changes))
+    assert rows[0]["A"] == 15
+    assert rows[-1]["A"] == 15 + sum(row["bump reactions"] for row in rows)
+    assert all(row["none"] == 0 for row in rows)
+
+
 def test_a_blank_minimum_in_the_results(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     (tmp_path / "bump.spc").write_text(SOURCE)
     path = tmp_path / "bump.json"
@@ -276,14 +287,15 @@ def test_interrupting_keeps_results(
         ({"infuse": [{"copies": 1, "particles": ["bump()"]}]}, "enzyme bump has 1 parameters"),
         ({"limits": {"particles": 9}}, "infuse[0].particles[0]: there would be more than 9"),
         ({"observe": [{"name": "x", "count": "A"}]}, "observe[0].count: line 1"),
-        ({"observe": [{"name": "x"}]}, "observe[0]: needs either 'count' or 'minimum'"),
+        ({"observe": [{"name": "x"}]}, "observe[0]: needs one of 'count', 'minimum' or 'sum'"),
         (
             {"observe": [{"name": "x", "count": "A(_)", "minimum": "A(n)"}]},
-            "observe[0]: needs either 'count' or 'minimum'",
+            "observe[0]: needs one of 'count', 'minimum' or 'sum'",
         ),
         ({"observe": [{"name": "x", "minimum": "A(_)"}]}, "observe[0].minimum: give a name"),
         ({"observe": [{"name": "x", "minimum": "A(m, n)"}]}, "observe[0].minimum: give a name"),
         ({"observe": [{"name": "x", "minimum": "A"}]}, "observe[0].minimum: line 1"),
+        ({"observe": [{"name": "x", "sum": "A(_)"}]}, "observe[0].sum: give a name"),
         ({"observe": [{"name": "tick", "count": "A(_)"}]}, "'tick' is the name of a built-in"),
         ({"observe": [{"name": "x", "count": "A(_)"}] * 2}, "two 'observe' entries are named 'x'"),
     ],

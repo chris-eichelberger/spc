@@ -55,11 +55,12 @@ class Observation(_Section):
     name: Annotated[str, Field(min_length=1)]
     count: str | None = None
     minimum: str | None = None
+    sum: str | None = None
 
     @model_validator(mode="after")
     def _one_measurement(self) -> Self:
-        if (self.count is None) == (self.minimum is None):
-            raise ValueError("needs either 'count' or 'minimum'")
+        if [self.count, self.minimum, self.sum].count(None) != 2:
+            raise ValueError("needs one of 'count', 'minimum' or 'sum'")
         return self
 
 

@@ -223,7 +223,7 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-Configure predation, the oscillator and the kinetics curves; NAND already runs. Add replicated runs with
+Configure the oscillator and the kinetics curves; NAND already runs. Add replicated runs with
 confidence bands.
 
 **Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
@@ -233,6 +233,14 @@ settle in about 230 ticks. Phase 6 has measurements of what limits that.
 **TSP (done):** five cities, the same ones as 2009. In 100 of 100 runs, all that remained were copies of the
 shortest round trip, 2,013, within 360 ticks. In 2009, 12 paths were unfinished and 9 of 202 tours were outside the best group
 after 3,000 ticks, for trips that don't return home. More cities would use the same enzymes.
+
+**Predation (done):** wolves and sheep live together. The sheep peak first, the wolves follow about 160 ticks
+later, and the swings then shrink. None of 32 runs died out within 900 ticks, and the sheep never fell below 27.
+- *Enzymes must outnumber the animals.* With 10 of each, as in 2009, a fixed number of animals can eat, age or
+  die per tick, however many there are. Those settings, on the corrected engine, killed everything by tick
+  820 in all 3 runs. With 200 of most, and 2,000 for grass, each animal has a steady chance of acting.
+- *Hunting sets the risk.* The 2009 chance of 25% leaves few sheep after the first crash. At 18%, 1 run in 16
+  died out within 4,000 ticks. The run uses 15%.
 
 Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
 consistency, and stays in tests.

@@ -15,7 +15,8 @@ from spc import __version__
 from spc.config import Config, ConfigError, read_text
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import ParseError, parse_particle, parse_pattern, parse_program
-from spc.observe import CountObserver, MinimumObserver, Observer
+from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver
+from spc.rules import Pattern
 from spc.storage import ExactCounts, Storage
 
 type Row = dict[str, int | None]  # None where there was nothing to measure
@@ -41,6 +42,12 @@ class Summary(TypedDict):
     spc_version: str
     python_version: str
 
+
+OBSERVERS: Mapping[str, Callable[[str, Pattern], Observer]] = {
+    "count": CountObserver,
+    "minimum": MinimumObserver,
+    "sum": SumObserver,
+}
 
 FINISHED = "finished"
 INTERRUPTED = "interrupted"
@@ -88,14 +95,10 @@ class Simulation:
 
         self.observers: list[Observer] = []
         for i, item in enumerate(config.observe):
-            kind, observer, text = (
-                ("count", CountObserver, item.count)
-                if item.count is not None
-                else ("minimum", MinimumObserver, item.minimum or "")
-            )
+            [(kind, text)] = item.model_dump(exclude={"name"}, exclude_none=True).items()
             try:
                 pattern = parse_pattern(text, self.rules, constants)
-                self.observers.append(observer(item.name, pattern))
+                self.observers.append(OBSERVERS[kind](item.name, pattern))
             except ValueError as problem:
                 raise ConfigError(f"observe[{i}].{kind}: {problem}") from None
         self.columns = ["tick", *(o.name for o in self.observers), "particles"]

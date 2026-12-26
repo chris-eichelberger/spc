@@ -51,6 +51,12 @@ def test_minimum() -> None:
     assert filled(B=1).minimum(values.get) is None
 
 
+def test_sum() -> None:
+    values = {A: 5, B: None, C: -2}
+    assert filled(A=3, B=5, C=4).sum(values.get) == 7
+    assert filled(B=1).sum(values.get) == 0
+
+
 def test_sampling_is_without_replacement_and_leaves_the_store_alone() -> None:
     store = filled(A=3, B=2)
     assert Counter(store.sample(99, random.Random(0))) == {A: 3, B: 2}

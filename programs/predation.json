@@ -1,0 +1,37 @@
+{
+  "enzymes": "predation.spc",
+  "seed": 1,
+  "ticks": 2000,
+  "window": 500,
+  "constants": {
+    "edible_grass_level": 30,
+    "food_value_of_grass": 30,
+    "initial_sheep_energy": 4,
+    "sheep_dmr": 1,
+    "reproduction_chance_sheep": 80,
+    "food_value_of_sheep": 20,
+    "initial_wolf_energy": 20,
+    "wolf_dmr": 1,
+    "reproduction_chance_wolf": 15,
+    "hunting_chance_wolf": 15
+  },
+  "infuse": [
+    { "copies": 200, "particles": ["grass(30)", "sheep(4)"] },
+    { "copies": 50, "particles": ["wolf(20)"] },
+    { "copies": 2000, "particles": ["grass_grows()"] },
+    {
+      "copies": 200,
+      "particles": [
+        "sheep_graze()", "sheep_reproduce()", "sheep_die()", "sheep_live()",
+        "wolf_prey()", "wolf_reproduce()", "wolf_die()", "wolf_live()"
+      ]
+    }
+  ],
+  "observe": [
+    { "name": "sheep", "count": "sheep(_)" },
+    { "name": "wolves", "count": "wolf(_)" },
+    { "name": "grass energy", "sum": "grass(energy)" },
+    { "name": "sheep energy", "sum": "sheep(energy)" },
+    { "name": "wolf energy", "sum": "wolf(energy)" }
+  ]
+}
