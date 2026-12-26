@@ -153,3 +153,11 @@ def run_fibonacci(seed: int, ticks: list[int], java: bool) -> list[Counter[str]]
         if tick in ticks:
             results.append(Counter({str(p): n for p, n in store.largest(10**6)}))
     return results
+
+
+def run_kinetics(seed: int, substrate: int) -> int:
+    """Reactions in 11 ticks, when 1,000 `decon` meet only query(0), which they can turn once."""
+    compartment = JavaCompartment(parse_program(RULES), JavaStorage(), 100, random.Random(seed))
+    compartment.add(Protein("decon"), 1000)
+    compartment.add(Protein("query", 0), substrate)
+    return sum(len(compartment.tick()) for _ in range(11))

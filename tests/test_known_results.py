@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
-from java2009 import run_fibonacci
+from java2009 import run_fibonacci, run_kinetics
 
 from spc.config import parse_config
 from spc.runner import Simulation, load
@@ -131,6 +131,115 @@ def test_oscillators_that_drift_apart_fade_as_predicted() -> None:
         assert statistics.mean(run[t].real for run in runs) == pytest.approx(
             predicted.real, abs=0.03
         )
+
+
+def with_constants(name: str, ticks: int, seed: int, **constants: int) -> list[dict[str, int]]:
+    config = parse_config((ROOT / f"programs/{name}.json").read_text())
+    constants = config.constants | constants
+    return counts(simulate(name, ticks=ticks, seed=seed, constants=constants))
+
+
+def first_speed(enzyme: int, substrate: int) -> float:
+    """Reactions in the first tick, averaged over many runs."""
+    amounts = {"enzyme": enzyme, "substrate": substrate}
+    return statistics.mean(
+        with_constants("kinetics", 1, seed, **amounts)[1]["convert reactions"]
+        for seed in range(200)
+    )
+
+
+def expected_speed(enzyme: int, substrate: int, others: int = 0, window: int = 100) -> float:
+    """The average of whichever is scarcer in a random window, enzyme or substrate."""
+    total = enzyme + substrate + others
+    ways = math.comb(total, window)
+    return sum(
+        min(e, s)
+        * math.comb(enzyme, e)
+        * math.comb(substrate, s)
+        * math.comb(others, window - e - s)
+        / ways
+        for e in range(min(enzyme, window) + 1)
+        for s in range(min(substrate, window - e) + 1)
+    )
+
+
+def test_speed_is_whatever_is_scarcer_in_the_window() -> None:
+    """Not a Michaelis-Menten enzyme: when substrate is scarce, more enzyme makes this slower."""
+    cases = [(500, 200), (1000, 200), (2000, 200), (1000, 1000), (1000, 5000)]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        speeds = list(pool.map(first_speed, *zip(*cases, strict=True)))
+    for case, speed in zip(cases, speeds, strict=True):
+        assert speed == pytest.approx(expected_speed(*case), abs=1)
+    assert speeds[0] > 1.5 * speeds[1] > 2 * speeds[2]
+
+
+def test_the_speed_curve_has_the_michaelis_menten_shape_while_substrate_is_scarce() -> None:
+    for substrate in (50, 100, 200, 400, 700):
+        shape = 100 * substrate / (substrate + 1000)
+        assert expected_speed(1000, substrate) == pytest.approx(shape, rel=0.005)
+    # It never nears the 100 in that formula, which would be the top speed. It peaks at half.
+    assert max(expected_speed(1000, s) for s in range(500, 2000, 50)) < 50
+
+
+def total_reactions(substrate: int) -> float:
+    return statistics.mean(
+        with_constants("kinetics", 11, seed, substrate=substrate)[-1]["product"]
+        for seed in range(40)
+    )
+
+
+def test_reactions_in_eleven_ticks_allow_for_substrate_running_out() -> None:
+    amounts = [100, 500, 1000, 2000, 5000]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        for substrate, total in zip(amounts, pool.map(total_reactions, amounts), strict=True):
+            left = substrate
+            for _ in range(11):
+                left -= round(expected_speed(1000, left, substrate - left))
+            assert total == pytest.approx(substrate - left, rel=0.04)
+
+
+# Average reactions in 11 ticks for each amount of substrate, over 20 runs, from
+# reference/documentation/cheminfo/vmax.ods. The published figure divided these by the seconds
+# that the computer took.
+JAVA_KINETICS = {
+    100: 77.95, 300: 203.95, 700: 335.75, 1000: 368.05, 1300: 377.6, 2000: 353.25,
+    3000: 272.6, 5000: 184.6, 7000: 136.65,
+}  # fmt: skip
+
+
+def java_kinetics(substrate: int) -> float:
+    return statistics.mean(run_kinetics(seed, substrate) for seed in range(40))
+
+
+def test_with_the_2009_quirks_the_engine_matches_the_saved_kinetics() -> None:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        averages = pool.map(java_kinetics, JAVA_KINETICS)
+        for saved, average in zip(JAVA_KINETICS.values(), averages, strict=True):
+            assert average == pytest.approx(saved, rel=0.06)
+
+
+def nand_with_cofactor(cofactor: int, seed: int) -> list[dict[str, int]]:
+    return with_constants("nand_cofactor", 120, seed, cofactor=cofactor)
+
+
+def test_nand_with_a_cofactor_follows_its_rate_equation() -> None:
+    """Each reaction changes the share of ones, a, by 1 - a - a * a wires on average.
+
+    The solution is close to the exponential fitted in 2009, but isn't one.
+    """
+    root5, settled = math.sqrt(5), (math.sqrt(5) - 1) / 2
+    amounts = [0, 500, 2000, 5000]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        for cofactor, rows in zip(
+            amounts, pool.map(nand_with_cofactor, amounts, [1] * 4), strict=True
+        ):
+            speed = 2000 * cofactor / (30000 + cofactor)  # the cofactor is the scarcest
+            measured = statistics.mean(row["nand reactions"] for row in rows[1:])
+            assert measured == pytest.approx(speed, rel=0.05)
+            for t, row in enumerate(rows):
+                u = (settled - 0.5) / (settled + 1.5) * math.exp(-root5 * speed / 20000 * t)
+                share = (settled - u * (settled + 1)) / (1 + u)
+                assert row["ones"] / 20000 == pytest.approx(share, abs=0.012)
 
 
 def saved_java_run() -> tuple[list[str], dict[int, list[int]]]:

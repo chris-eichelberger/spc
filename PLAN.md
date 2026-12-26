@@ -76,7 +76,8 @@ Section 5 describes the storage plan that follows from this.
 **What this means for the published claims**
 
 - The NAND equilibrium is sound. I re-derived it independently of the code.
-- Reaction *rates* will change once 2–4 are fixed. Redo the kinetics curves before citing them.
+- Reaction *rates* will change once 2–4 are fixed. The redone kinetics curves are in section 6, Phase 3; don't cite the
+  old constants.
 - The paper models chained NAND as first-order decay, but each reaction binds two inputs. Re-derive it.
 - Fibonacci(5) never settled on its answer: at t=10,000 there were 1,262 copies of F(5) and 5,254 of F(4).
   That is a program-design problem worth revisiting.
@@ -223,8 +224,7 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-Configure the kinetics curves; NAND already runs. Add replicated runs with
-confidence bands.
+All the programs now run. Still to do: replicated runs with confidence bands, and plots.
 
 **Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
 waits for two answers, so each answer has exactly one use and none can be stranded. 100 copies of query(5)
@@ -247,6 +247,33 @@ together, and their average follows a cosine. With a window of 100 each steps in
 drift apart and the average fades, though no single one does. If the chance of a step is p, theory gives
 (1 - p + p e^(-iw))^t. After 3,000 ticks the average swing is 0.863 of what it was; theory says 0.861.
 Whole-number rounding slows small swings, so the run starts at 1,000,000 rather than the thousands of 2009.
+
+**Kinetics (done):** what the 2009 experiments do and don't show.
+
+*Speed against substrate (`kinetics`).* A window of W, drawn from E enzymes and S substrates, lets about
+W·S/(E + S) react per tick while S < E, and W·E/(E + S) after that.
+- *Our theory and engine should agree, and do.* The rule turns one substrate per enzyme per tick, so the count
+  must be whichever is scarcer in the window. That follows from the rule, with nothing fitted.
+- *It should not agree with Michaelis-Menten beyond the shape of the curve, and doesn't.* That equation comes from
+  enzymes being busy while bound. Ours react at once; the curve comes only from sharing the window. So the
+  "top speed" W is never approached (the peak is about W/2, at S = E), and when substrate is scarce, doubling
+  the enzyme nearly halves the speed: 16.9 to 9.3 at S = 200. In a real enzyme it would double.
+- *The published figure should not be cited.* It divided reactions by the seconds the computer took, which fell
+  from 10.4 to 1.9 as S rose. That moved the peak from 1,300 to 3,000 substrate. The constants 318 and 4,111,
+  and the comparison with acetylcholinesterase, rest on it.
+- *The raw counts behind it are sound.* They are totals over 11 ticks, in `vmax.ods`. The engine with the 2009
+  quirks reproduces them from the original settings. Without the quirks, totals are 15% lower at S = 100, 14 to 19%
+  higher near S = E, and within 5% from S = 2,000 up.
+
+*NAND with a cofactor (`nand_cofactor`).* Each reaction changes the share of ones, a, by 1 - a - a² wires on
+average, so da/dt = (r/M)(1 - a - a²), for r reactions per tick among M wires.
+- *The 2009 exponential is a fair approximation.* It isn't the exact solution, but fits it to 0.0004. The fitted k is
+  about 3% below √5·r/M.
+- *Our theory and engine should agree, and do,* within 0.0014 over 200 ticks (16 runs).
+- *The 2009 rates are not explained.* The original settings (`spc_rate-limiting.xml`: 10,000 each of zeros, ones and
+  enzymes, window 2,000) should give a rate that rises all the way to 100% cofactor. The saved rates are twice
+  that at first, and peak near 65%. The emulated quirks don't account for it. If each reaction had changed two
+  wires and used up four, it would fit within about 20%, but that is a guess made after seeing the data.
 
 Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
 consistency, and stays in tests.
@@ -335,8 +362,10 @@ About the search:
   enzyme stops after `limits.tries` (10,000) and the run reports it. The programs measured needed at most 223.
 
 ### Phase 7: Research, pick by interest
-- Fixed-size window versus Gillespie-style event timing. The window caps reactions per tick, which may
-  itself cause part of the saturation in the kinetics curves.
+- Fixed-size window versus Gillespie-style event timing. In our engine the window is the only cause of
+  saturation in the kinetics curves (Phase 3).
+- Enzymes that stay busy: a bound complex that takes time to release its product, as real ones do. That is
+  what gives real enzymes their top speed.
 - Shape- and size-dependent diffusion, where the 2010 work stopped.
 - N-grams and tree-aware statistics, both as storage for very large, repetitive populations and as a
   source of mutation, since they produce plausible new particles.

@@ -1,0 +1,15 @@
+{
+  "enzymes": "nand_cofactor.spc",
+  "seed": 1,
+  "ticks": 200,
+  "window": 2000,
+  "constants": { "cofactor": 2000 },
+  "infuse": [
+    { "copies": 10000, "particles": ["wire(0)", "wire(1)", "nand()"] },
+    { "copies": "$cofactor", "particles": ["cofactor()"] }
+  ],
+  "observe": [
+    { "name": "zeros", "count": "wire(0)" },
+    { "name": "ones", "count": "wire(1)" }
+  ]
+}

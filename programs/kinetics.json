@@ -1,0 +1,15 @@
+{
+  "enzymes": "kinetics.spc",
+  "seed": 1,
+  "ticks": 11,
+  "window": 100,
+  "constants": { "enzyme": 1000, "substrate": 1000 },
+  "infuse": [
+    { "copies": "$enzyme", "particles": ["convert()"] },
+    { "copies": "$substrate", "particles": ["substrate()"] }
+  ],
+  "observe": [
+    { "name": "substrate", "count": "substrate()" },
+    { "name": "product", "count": "product()" }
+  ]
+}

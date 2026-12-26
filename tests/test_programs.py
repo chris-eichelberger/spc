@@ -62,7 +62,10 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
         rules = load(path.stem)
         counts[path.stem] = len(rules)
         assert parse_program(format_program(rules)) == rules
-    assert counts == {"fibonacci": 2, "nand_chain": 1, "oscillator": 1, "predation": 9, "tsp": 3}
+    assert counts == {
+        "fibonacci": 2, "kinetics": 1, "nand_chain": 1, "nand_cofactor": 1, "oscillator": 1,
+        "predation": 9, "tsp": 3,
+    }  # fmt: skip
 
 
 @pytest.mark.parametrize("stage", [0, 1])
@@ -78,6 +81,16 @@ def test_nand(stage: int) -> None:
             taken.update(consumed)
         assert taken == set(inputs)  # either input can be used up
     assert attempt(rules, enzyme, f"wire({stage}, 1)", f"wire({stage + 1}, 1)") is None
+
+
+def test_nand_with_a_cofactor() -> None:
+    rules = load("nand_cofactor")
+    for a, b in itertools.product((0, 1), repeat=2):
+        wires = [f"wire({a})", f"wire({b})"]
+        consumed, emitted = react(rules, "nand()", *wires, "cofactor()")
+        assert consumed[0] in wires
+        assert emitted == [f"wire({int(not (a and b))})"]
+        assert attempt(rules, "nand()", *wires) is None
 
 
 FIB = [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
