@@ -1,8 +1,8 @@
 {
   "enzymes": "oscillator.spc",
   "seed": 1,
-  "ticks": 3000,
-  "window": 100,
+  "ticks": 1500,
+  "places": 100,
   "constants": { "w_numerator": 2, "w_denominator": 100 },
   "infuse": [
     { "copies": 100, "particles": ["oscillator(0, 1000000, 0)", "step()"] }

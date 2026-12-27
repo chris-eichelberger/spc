@@ -6,7 +6,7 @@ import pytest
 
 from spc.language import parse_particle, parse_pattern, parse_program
 from spc.protein import MAX_INT, MIN_INT, Protein
-from spc.reactions import Window, activate, match_pattern
+from spc.reactions import Place, activate, match_pattern
 
 type Changes = tuple[list[str], list[str]]  # what was consumed, and what was emitted
 
@@ -17,15 +17,15 @@ def react(
     rng: random.Random | None = None,
     enzyme: str = "test()",
     params: str = "",
-) -> tuple[Changes | None, Window]:
-    """Run one enzyme. Returns (consumed, emitted) as text, or None, and the window."""
+) -> tuple[Changes | None, Place]:
+    """Run one enzyme. Returns (consumed, emitted) as text, or None, and the place."""
     rules = parse_program(f"enzyme test({params}): {body}")
-    window = Window(map(parse_particle, particles))
-    reaction = activate(rules, parse_particle(enzyme, rules), window, rng or random.Random(0))
+    place = Place(map(parse_particle, particles))
+    reaction = activate(rules, parse_particle(enzyme, rules), place, rng or random.Random(0))
     if reaction is None:
-        assert len(window.free()) == len(particles)  # everything was released
-        return None, window
-    return ([*map(str, reaction.consumed)], [*map(str, reaction.emitted)]), window
+        assert len(place.free()) == len(particles)  # everything was released
+        return None, place
+    return ([*map(str, reaction.consumed)], [*map(str, reaction.emitted)]), place
 
 
 def value_of(expression: str, rng: random.Random | None = None) -> str | None:
@@ -153,9 +153,9 @@ def test_patterns(pattern: str, particle: str, expected: dict[str, str | list[st
 
 
 def test_consume_keep_and_emit() -> None:
-    result, window = react("consume A(n) keep helper() emit B(n + 1)", "x()", "helper()", "A(1)")
+    result, place = react("consume A(n) keep helper() emit B(n + 1)", "x()", "helper()", "A(1)")
     assert result == (["A(1)"], ["B(2)"])
-    assert [*map(str, window.free())] == ["x()"]  # the helper is used up for this tick
+    assert [*map(str, place.free())] == ["x()"]  # the helper is used up for this tick
 
 
 def test_consume_one_takes_either_and_only_one() -> None:
@@ -231,10 +231,10 @@ def test_a_false_condition_is_not_retried() -> None:
 def test_one_false_condition_does_not_stop_every_equal_enzyme() -> None:
     rules = parse_program("enzyme test(): consume A(n) when n == 2")
     enzyme, rng = parse_particle("test()", rules), random.Random(1)
-    window = Window([Protein("A", 1), Protein("A", 2)])
-    reactions = [activate(rules, enzyme, window, rng) for _ in range(30)]
+    place = Place([Protein("A", 1), Protein("A", 2)])
+    reactions = [activate(rules, enzyme, place, rng) for _ in range(30)]
     assert sum(r is not None for r in reactions) == 1
-    assert window.free() == [Protein("A", 1)]
+    assert place.free() == [Protein("A", 1)]
 
 
 def test_reacts_exactly_when_some_combination_fits() -> None:
@@ -256,36 +256,36 @@ def test_reacts_exactly_when_some_combination_fits() -> None:
             and int(str(a2.children[0])) == int(str(a1.children[0])) + 1
             and b.children == (a1.children[0], c1.children[0])
         }
-        window = Window(data)
-        reaction = activate(rules, enzyme, window, rng)
+        place = Place(data)
+        reaction = activate(rules, enzyme, place, rng)
         outcomes.append(reaction is not None)
         if reaction is None:
             assert not possible
-            assert len(window.free()) == len(data)
+            assert len(place.free()) == len(data)
         else:
             assert reaction.emitted[0].children[0] in possible
-            assert Counter(window.free()) == Counter(data) - Counter(reaction.bound)
+            assert Counter(place.free()) == Counter(data) - Counter(reaction.bound)
     assert 100 < sum(outcomes) < 1400
 
 
 def test_searching_stops_at_the_limit() -> None:
     rules = parse_program("enzyme add(): consume n(x) n(y) n(x + y + 1)")
     enzyme = parse_particle("add()", rules)
-    window = Window([Protein("n", 2 * i) for i in range(100)], tries=500)  # no match exists
+    place = Place([Protein("n", 2 * i) for i in range(100)], tries=500)  # no match exists
     for _ in range(3):
-        assert activate(rules, enzyme, window, random.Random(0)) is None
-    assert window.cut_short == {"add": 1}  # equal enzymes don't repeat the search
-    assert len(window.free()) == 100
-    small = Window([Protein("n", 2 * i) for i in range(5)], tries=500)
+        assert activate(rules, enzyme, place, random.Random(0)) is None
+    assert place.cut_short == {"add": 1}  # equal enzymes don't repeat the search
+    assert len(place.free()) == 100
+    small = Place([Protein("n", 2 * i) for i in range(5)], tries=500)
     assert activate(rules, enzyme, small, random.Random(0)) is None
     assert not small.cut_short
 
 
 def test_equal_particles_count_as_one_try() -> None:
     rules = parse_program("enzyme add(): consume n(x) n(x + 1)")
-    window = Window([Protein("n", 5)] * 1000, tries=2)
-    assert activate(rules, parse_particle("add()", rules), window, random.Random(0)) is None
-    assert not window.cut_short
+    place = Place([Protein("n", 5)] * 1000, tries=2)
+    assert activate(rules, parse_particle("add()", rules), place, random.Random(0)) is None
+    assert not place.cut_short
 
 
 def test_rest_is_emitted_in_place() -> None:
@@ -305,18 +305,18 @@ def test_captured_particles_can_be_bound_and_emitted() -> None:
     assert result == (["box(key(1))", "key(1)"], ["key(1)"])
 
 
-def test_windows_reject_double_hold_and_release() -> None:
-    window = Window([parse_particle("A()")])
-    window.hold(0)
+def test_places_reject_double_hold_and_release() -> None:
+    place = Place([parse_particle("A()")])
+    place.hold(0)
     with pytest.raises(ValueError, match="already held"):
-        window.hold(0)
-    window.release(0)
+        place.hold(0)
+    place.release(0)
     with pytest.raises(ValueError, match="not held"):
-        window.release(0)
+        place.release(0)
 
 
 def test_activating_a_non_enzyme_is_an_error() -> None:
     rules = parse_program("enzyme go(n): emit A(n)")
     for particle in ("A(1)", "go()"):
         with pytest.raises(ValueError, match=r"not an enzyme|should have 1"):
-            activate(rules, parse_particle(particle), Window([]), random.Random(0))
+            activate(rules, parse_particle(particle), Place([]), random.Random(0))

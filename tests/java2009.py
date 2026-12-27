@@ -13,7 +13,7 @@ from typing import override
 from spc.engine import Compartment, Event
 from spc.language import parse_program
 from spc.protein import Protein
-from spc.reactions import Random, Values, Window, activate, evaluate
+from spc.reactions import Place, Random, Values, activate, evaluate
 from spc.rules import Bind, Equals, Pattern, Shape
 from spc.storage import ExactCounts
 
@@ -35,7 +35,7 @@ enzyme recon():
 
 # With prefix matching, asking for 2 could bind 3, and the original then went on with the 3. The
 # rule above computes `n + 1` instead, which is the same only when matching is exact. Here
-# `second` stands for the number of the answer that was really bound; JavaWindow fills it in.
+# `second` stands for the number of the answer that was really bound; JavaPlace fills it in.
 JAVA_RECON = """
 enzyme recon(second):
   consume one  answer(n, x)  answer(n + 1, y)
@@ -81,7 +81,7 @@ class JavaStorage(ExactCounts):
         return rng.choices(list(self._counts), [max(0, n) for n in self._counts.values()], k=size)
 
 
-class JavaWindow(Window):
+class JavaPlace(Place):
     """Failed bindings are never released."""
 
     def __init__(self, remaining: list[Protein]) -> None:
@@ -121,30 +121,49 @@ def _discard(items: list[Protein], particle: Protein) -> None:
         items.remove(particle)
 
 
-class JavaCompartment(Compartment):
+class WindowCompartment(Compartment):
+    """Looks at one window of 100 particles in each tick, as in 2009, but without the quirks."""
+
+    def sample(self) -> list[Protein]:
+        return self.store.shuffled(self.rng)[:100]
+
+    @override
+    def tick(self) -> list[Event]:
+        events = self.react(self.sample())
+        self.apply(events)
+        return events
+
+
+class JavaCompartment(WindowCompartment):
+    @override
+    def sample(self) -> list[Protein]:
+        assert isinstance(self.store, JavaStorage)
+        return self.store.sample(100, self.rng)
+
+    @override
     def react(self, particles: list[Protein]) -> list[Event]:
         free = list(particles)
         events: list[Event] = []
         for particle in particles:  # including any that are already consumed
             _discard(free, particle)
-            window = JavaWindow(free)
+            place = JavaPlace(free)
             if is_enzyme := particle.head in self.rules:
-                reaction = activate(self.rules, particle, window, self.rng)
+                reaction = activate(self.rules, particle, place, self.rng)
                 if reaction is not None:
                     events.append((particle, reaction))
             free.append(particle)  # may bring a consumed particle back
-            for used in [*window.particles, *([particle] if is_enzyme else [])]:
+            for used in [*place.particles, *([particle] if is_enzyme else [])]:
                 _discard(free, used)  # a second time
         return events
 
 
 def run_fibonacci(seed: int, ticks: list[int], java: bool) -> list[Counter[str]]:
     """Counts by particle at each of `ticks`, starting as the saved run did."""
-    make, store = (JavaCompartment, JavaStorage()) if java else (Compartment, ExactCounts())
+    make, store = (JavaCompartment, JavaStorage()) if java else (WindowCompartment, ExactCounts())
     rules, recon = parse_program(RULES), Protein("recon")
     if java:
         rules, recon = rules | parse_program(JAVA_RECON), Protein("recon", 0)
-    compartment = make(rules, store, 100, random.Random(seed))
+    compartment = make(rules, store, 1, random.Random(seed))
     for particle in (Protein("query", 5), Protein("limit", 5), Protein("decon"), recon):
         compartment.add(particle, 1000)
     results = []
@@ -157,7 +176,7 @@ def run_fibonacci(seed: int, ticks: list[int], java: bool) -> list[Counter[str]]
 
 def run_kinetics(seed: int, substrate: int) -> int:
     """Reactions in 11 ticks, when 1,000 `decon` meet only query(0), which they can turn once."""
-    compartment = JavaCompartment(parse_program(RULES), JavaStorage(), 100, random.Random(seed))
+    compartment = JavaCompartment(parse_program(RULES), JavaStorage(), 1, random.Random(seed))
     compartment.add(Protein("decon"), 1000)
     compartment.add(Protein("query", 0), substrate)
     return sum(len(compartment.tick()) for _ in range(11))

@@ -74,7 +74,7 @@ class Simulation:
         self.compartment = Compartment(
             self.rules,
             store(),
-            config.window,
+            config.places,
             random.Random(config.seed),
             Limits(**config.limits.model_dump()),
         )

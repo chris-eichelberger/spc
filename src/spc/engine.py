@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from spc.protein import MAX_DEPTH, Protein
-from spc.reactions import DEFAULT_TRIES, Reaction, Window, activate
+from spc.reactions import DEFAULT_TRIES, Place, Reaction, activate
 from spc.rules import Rule
 from spc.storage import Storage
 
@@ -26,17 +26,23 @@ type Event = tuple[Protein, Reaction]  # an enzyme, and what it did
 
 
 class Compartment:
+    """A fixed volume, thought of as a number of equal places.
+
+    Particles move about freely, so in each tick every one of them lands in a place at random. It
+    can react only with what is there. The more particles there are, the more often they meet.
+    """
+
     def __init__(
         self,
         rules: Mapping[str, Rule],
         store: Storage,
-        window: int,
+        places: int,
         rng: random.Random,
         limits: Limits | None = None,
     ) -> None:
         self.rules = rules
         self.store = store
-        self.window = window
+        self.places = places
         self.rng = rng
         self.limits = limits or Limits()
         self.cut_short: Counter[str] = Counter()  # searches stopped by `limits.tries`
@@ -58,28 +64,34 @@ class Compartment:
         self.store.add(particle, copies)
 
     def tick(self) -> list[Event]:
-        """Sample a window, let its enzymes react, then apply every change at once."""
-        events = self.react(self.store.sample(self.window, self.rng))
+        """Scatter the particles, let the enzymes react, then apply every change at once."""
+        places: dict[int, list[Protein]] = {}
+        for particle in self.store.shuffled(self.rng):
+            places.setdefault(int(self.rng.random() * self.places), []).append(particle)
+        events = [event for particles in places.values() for event in self.react(particles)]
+        self.apply(events)
+        return events
+
+    def apply(self, events: list[Event]) -> None:
         for _, reaction in events:
             for particle in reaction.consumed:
                 self.store.remove(particle)
         for _, reaction in events:
             for particle in reaction.emitted:
                 self.add(particle)
-        return events
 
     def react(self, particles: list[Protein]) -> list[Event]:
-        """Give each enzyme one turn, in window order, unless another has already bound it."""
-        window = Window(particles, self.limits.tries)
+        """Give each enzyme in one place a turn, unless another has already bound it."""
+        place = Place(particles, self.limits.tries)
         events: list[Event] = []
         for position, particle in enumerate(particles):
-            if particle.head not in self.rules or window.is_held(position):
+            if particle.head not in self.rules or place.is_held(position):
                 continue
-            window.hold(position)
-            reaction = activate(self.rules, particle, window, self.rng)
+            place.hold(position)
+            reaction = activate(self.rules, particle, place, self.rng)
             if reaction is None:
-                window.release(position)
+                place.release(position)
             else:
                 events.append((particle, reaction))
-        self.cut_short += window.cut_short
+        self.cut_short += place.cut_short
         return events

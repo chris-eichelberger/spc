@@ -1,8 +1,8 @@
 {
   "enzymes": "tsp.spc",
   "seed": 1,
-  "ticks": 500,
-  "window": 200,
+  "ticks": 100,
+  "places": 20,
   "constants": { "all_cities": 31 },
   "infuse": [
     { "copies": 200, "particles": ["extend()", "close()", "refine()"] },

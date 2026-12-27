@@ -1,8 +1,8 @@
 {
   "enzymes": "kinetics.spc",
   "seed": 1,
-  "ticks": 11,
-  "window": 100,
+  "ticks": 50,
+  "places": 5000,
   "constants": { "enzyme": 1000, "substrate": 1000 },
   "infuse": [
     { "copies": "$enzyme", "particles": ["convert()"] },

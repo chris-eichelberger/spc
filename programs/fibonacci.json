@@ -1,8 +1,8 @@
 {
   "enzymes": "fibonacci.spc",
   "seed": 1,
-  "ticks": 800,
-  "window": 100,
+  "ticks": 400,
+  "places": 5,
   "infuse": [
     { "copies": 100, "particles": ["query(5)", "split()", "join()"] }
   ],

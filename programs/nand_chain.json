@@ -1,8 +1,8 @@
 {
   "enzymes": "nand_chain.spc",
   "seed": 1,
-  "ticks": 200,
-  "window": 100,
+  "ticks": 100,
+  "places": 5,
   "constants": { "data": 150, "enzyme": 50 },
   "infuse": [
     { "copies": "$data", "particles": ["wire(0, 0)", "wire(0, 1)"] },

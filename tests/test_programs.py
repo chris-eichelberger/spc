@@ -12,7 +12,7 @@ import pytest
 
 from spc.engine import Compartment
 from spc.language import RESERVED, format_program, parse_particle, parse_program
-from spc.reactions import Window, activate
+from spc.reactions import Place, activate
 from spc.rules import LEVELS, Rule
 from spc.storage import ExactCounts
 
@@ -37,8 +37,8 @@ def attempt(
     rules: Mapping[str, Rule], enzyme: str, *particles: str, seed: int = 0
 ) -> Changes | None:
     """Give one enzyme a turn. The results are sorted text."""
-    window = Window(map(parse_particle, particles))
-    reaction = activate(rules, parse_particle(enzyme, rules), window, random.Random(seed))
+    place = Place(map(parse_particle, particles))
+    reaction = activate(rules, parse_particle(enzyme, rules), place, random.Random(seed))
     if reaction is None:
         return None
     return sorted(map(str, reaction.consumed)), sorted(map(str, reaction.emitted))
@@ -116,7 +116,7 @@ def test_fibonacci_always_ends_with_one_answer_for_each_query(queries: dict[int,
     """
     rules = load("fibonacci")
     for seed in range(3):
-        made = Compartment(rules, ExactCounts(), 60, random.Random(seed))
+        made = Compartment(rules, ExactCounts(), 3, random.Random(seed))
         for text in ("split()", "join()"):
             made.add(parse_particle(text, rules), 20)
         for n, copies in queries.items():

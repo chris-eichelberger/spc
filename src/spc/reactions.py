@@ -1,4 +1,4 @@
-"""Running a rule: binding particles from a window, and working out what changes."""
+"""Running a rule: binding particles from one place, and working out what changes."""
 
 import logging
 from bisect import bisect_left, insort
@@ -199,7 +199,7 @@ def _fits(pattern: Pattern, protein: Protein, values: Values, rng: Random) -> bo
     raise TypeError(f"not a pattern: {pattern!r}")
 
 
-class Window:
+class Place:
     """The particles sampled for one tick. Each can be held by at most one reaction."""
 
     def __init__(self, particles: Iterable[Protein], tries: int = DEFAULT_TRIES) -> None:
@@ -300,11 +300,11 @@ class Window:
 
 
 def activate(
-    rules: Mapping[str, Rule], enzyme: Protein, window: Window, rng: Random
+    rules: Mapping[str, Rule], enzyme: Protein, place: Place, rng: Random
 ) -> Reaction | None:
     """Let an enzyme try to react. It either commits everything or changes nothing.
 
-    The caller must hold the enzyme's own particle, if it is in the window, so that it
+    The caller must hold the enzyme's own particle, if it is in the place, so that it
     cannot bind itself. Returns None, with every binding released, if nothing happened.
     """
     rule = rules.get(str(enzyme.head))
@@ -316,27 +316,27 @@ def activate(
     held: list[int] = []
     reaction = None
     try:
-        reaction = _react(rule, enzyme, window, rng, held)
+        reaction = _react(rule, enzyme, place, rng, held)
     except Failed as reason:
         log.debug("%s abandoned: %s", enzyme, reason)
     finally:
         if reaction is None:
             for position in held:
-                window.release(position)
+                place.release(position)
     return reaction
 
 
 def _react(
-    rule: Rule, enzyme: Protein, window: Window, rng: Random, held: list[int]
+    rule: Rule, enzyme: Protein, place: Place, rng: Random, held: list[int]
 ) -> Reaction | None:
     values: Values = dict(zip(rule.params, enzyme.children, strict=True))
     patterns = [p for binding in rule.bindings for p in binding.patterns]
-    bound = window.find(enzyme, patterns, values, rng)
+    bound = place.find(enzyme, patterns, values, rng)
     if bound is None:
-        raise Failed("nothing in the window fits")
+        raise Failed("nothing in the place fits")
     positions, values = bound
     held.extend(positions)
-    particles = [window.particles[position] for position in positions]
+    particles = [place.particles[position] for position in positions]
 
     emitted: list[Protein] = []
     if rule.outcomes:

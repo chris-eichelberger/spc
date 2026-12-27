@@ -6,6 +6,19 @@ Written 2026-12-26, from a review of `reference/` (Java, 2004–2010).
 the saved experiments. Replace the storage, matching bookkeeping, XML and GUI. Get one compartment
 provably correct first, then build the part that was never demonstrated: many compartments in parallel.
 
+## Where things stand (2026-12-26)
+
+Phases 0 to 2 are done. In Phase 3 every program runs and is checked against theory, and the fixed-size window has
+been replaced by a fixed volume. **Next, in order:**
+
+1. `spc sweep`: repeat a run over many seeds, and over a range of one setting, with confidence bands.
+2. `spc plot`: plot a run or a sweep (this adds `matplotlib`).
+3. A short note for each program on old versus corrected results.
+4. Delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
+
+Then Phase 4, conservation of mass and energy. One thing to weigh first: whether the language should have
+a direct way to write an enzyme that stays bound (Phase 7), since real kinetics depends on it.
+
 ## 1. What the project was
 
 A cell is divided into compartments. Each holds a mix of inert data proteins (`VALUE(#2 #0)` is 5) and
@@ -108,8 +121,8 @@ a small rule language, and JSON refers to them by name.
 {
   "enzymes": "nand_chain.spc",
   "seed": 1,
-  "ticks": 200,
-  "window": 100,
+  "ticks": 100,
+  "places": 5,
   "constants": { "data": 150, "enzyme": 50 },
   "infuse": [
     { "copies": "$data", "particles": ["wire(0, 0)", "wire(0, 1)"] },
@@ -179,7 +192,7 @@ Probabilistic storage remains a goal, for problems too large to hold exactly. Th
 be astronomically many, but the species *present* can never outnumber the particles, so exact storage goes
 further than the N! blow-up of the early rule-based version suggests.
 
-The engine only uses a small interface (add, remove, sample a window, count matches, total), so the
+The engine only uses a small interface (add, remove, shuffle, count matches, total), so the
 storage behind it can be swapped per run:
 
 | Version | Loses | Phase |
@@ -228,52 +241,63 @@ All the programs now run. Still to do: replicated runs with confidence bands, an
 
 **Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
 waits for two answers, so each answer has exactly one use and none can be stranded. 100 copies of query(5)
-settle in about 230 ticks. Phase 6 has measurements of what limits that.
+settled in about 80 ticks on average, and within 220 in all of 60 runs. Phase 6 has what limits that.
 
-**TSP (done):** five cities, the same ones as 2009. In 100 of 100 runs, all that remained were copies of the
-shortest round trip, 2,013, within 360 ticks. In 2009, 12 paths were unfinished and 9 of 202 tours were outside the best group
+**TSP (done):** five cities, the same ones as 2009. In 60 of 60 runs, all that remained were copies of the
+shortest round trip, 2,013, within 36 ticks. In 2009, 12 paths were unfinished and 9 of 202 tours were outside the best group
 after 3,000 ticks, for trips that don't return home. More cities would use the same enzymes.
 
-**Predation (done):** wolves and sheep live together. The sheep peak first, the wolves follow about 160 ticks
-later, and the swings then shrink. None of 32 runs died out within 900 ticks, and the sheep never fell below 27.
-- *Enzymes must outnumber the animals.* With 10 of each, as in 2009, a fixed number of animals can eat, age or
-  die per tick, however many there are. Those settings, on the corrected engine, killed everything by tick
-  820 in all 3 runs. With 200 of most, and 2,000 for grass, each animal has a steady chance of acting.
-- *Hunting sets the risk.* The 2009 chance of 25% leaves few sheep after the first crash. At 18%, 1 run in 16
-  died out within 4,000 ticks. The run uses 15%.
+**Predation (done):** wolves and sheep live together. The sheep peak first, the wolves about 50 to 250 ticks later,
+and then they keep swinging. None of 20 runs died out within 1,200 ticks. The fewest seen were 36 sheep and 13 wolves,
+so a much longer run could still lose the wolves by chance.
+- *Enzymes must be plentiful.* With 10 of each, as in 2009, a fixed number of animals can eat, age or die per
+  tick, however many there are. With 200 of most, two per place, each animal has a steady chance of acting.
+- *Hunting sets the risk.* The 2009 chance of 25% leaves few sheep after the first crash. In 12 of 12 trials it killed
+  one or both within 300 ticks. The run uses 10%, with 300 grass and 600 `grass_grows`.
 
-**Oscillator (done):** 100 oscillators, each with its own clock. If all of them fit in the window they step
-together, and their average follows a cosine. With a window of 100 each steps in about 47% of ticks, so they
-drift apart and the average fades, though no single one does. If the chance of a step is p, theory gives
-(1 - p + p e^(-iw))^t. After 3,000 ticks the average swing is 0.863 of what it was; theory says 0.861.
-Whole-number rounding slows small swings, so the run starts at 1,000,000 rather than the thousands of 2009.
+**Oscillator (done):** 100 oscillators, each with its own clock. In a single place they all step together, and their
+average follows a cosine. In 100 places each steps in about 48% of ticks, so they drift apart and the
+average fades, though no single one does. If the chance of a step is p, theory gives (1 - p + p e^(-iw))^t, and
+p itself follows from the number of places, so nothing is fitted. After 1,500 ticks the average swing is
+0.929 of what it was; theory says 0.928. Whole-number rounding slows small swings, so the run starts at
+1,000,000 rather than the thousands of 2009.
 
-**Kinetics (done):** what the 2009 experiments do and don't show.
+**Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one
+window with a fixed number of particles, as in 2009. Adding enzyme pushed substrate out of the window, so more
+enzyme could *slow* a reaction, and so could bystanders. Real reactions happen in a fixed *volume*, where more
+enzyme means more collisions. So a compartment now has a number of `places` instead. In each tick every particle
+lands in one at random and can react only with what is there. In reactions per tick, before and after:
 
-*Speed against substrate (`kinetics`).* A window of W, drawn from E enzymes and S substrates, lets about
-W·S/(E + S) react per tick while S < E, and W·E/(E + S) after that.
-- *Our theory and engine should agree, and do.* The rule turns one substrate per enzyme per tick, so the count
-  must be whichever is scarcer in the window. That follows from the rule, with nothing fitted.
-- *It should not agree with Michaelis-Menten beyond the shape of the curve, and doesn't.* That equation comes from
-  enzymes being busy while bound. Ours react at once; the curve comes only from sharing the window. So the
-  "top speed" W is never approached (the peak is about W/2, at S = E), and when substrate is scarce, doubling
-  the enzyme nearly halves the speed: 16.9 to 9.3 at S = 200. In a real enzyme it would double.
-- *The published figure should not be cited.* It divided reactions by the seconds the computer took, which fell
-  from 10.4 to 1.9 as S rose. That moved the peak from 1,300 to 3,000 substrate. The constants 318 and 4,111,
-  and the comparison with acetylcholinesterase, rest on it.
-- *The raw counts behind it are sound.* They are totals over 11 ticks, in `vmax.ods`. The engine with the 2009
-  quirks reproduces them from the original settings. Without the quirks, totals are 15% lower at S = 100, 14 to 19%
-  higher near S = E, and within 5% from S = 2,000 up.
+| | Fixed window | Fixed volume |
+|---|---|---|
+| 500 / 1,000 / 2,000 enzymes, 200 substrate | 28 / 17 / 9 | 19 / 36 / 64 |
+| 1,000 enzymes, 200 substrate, 2,000 bystanders | 6 | 36 |
+| NAND with 1,000 / 2,000 / 8,000 cofactor | 44 / 36 / 16 | 247 / 350 / 413 |
 
-*NAND with a cofactor (`nand_cofactor`).* Each reaction changes the share of ones, a, by 1 - a - a² wires on
-average, so da/dt = (r/M)(1 - a - a²), for r reactions per tick among M wires.
-- *The 2009 exponential is a fair approximation.* It isn't the exact solution, but fits it to 0.0004. The fitted k is
-  about 3% below √5·r/M.
-- *Our theory and engine should agree, and do,* within 0.0014 over 200 ticks (16 runs).
-- *The 2009 rates are not explained.* The original settings (`spc_rate-limiting.xml`: 10,000 each of zeros, ones and
-  enzymes, window 2,000) should give a rate that rises all the way to 100% cofactor. The saved rates are twice
-  that at first, and peak near 65%. The emulated quirks don't account for it. If each reaction had changed two
-  wires and used up four, it would fit within about 20%, but that is a guess made after seeing the data.
+The tests compare the engine with theory. Particles land independently, so the number of each kind in a place is
+binomial, and every prediction follows from that and the rules. Nothing is fitted.
+- *Simple reaction (`kinetics`).* In V places, E enzymes and S substrates give V·E[min(e, s)] reactions per
+  tick. When both are scarce that is close to E·S/V, the law of mass action. When substrate is plentiful it
+  is E.
+- *Michaelis-Menten.* That equation comes from enzymes being busy while bound. With a bound complex that comes
+  apart with chance r per tick, the top speed should be r·E and the constant r·V. The engine agrees within 7%, and
+  twice the enzyme gives twice the top speed. It needs helper enzymes to do the binding and releasing, so
+  the language may want a simple way to say it (Phase 7).
+- *NAND with a cofactor (`nand_cofactor`).* Each reaction changes the share of ones, a, by 1 - a - a² wires on
+  average, so da/dt = (r/M)(1 - a - a²), for r reactions per tick among M wires. The rate rises with the
+  cofactor and levels off.
+
+What the 2009 experiments do and don't show:
+- *The published kinetics figure should not be cited.* It divided reactions by the seconds the computer took,
+  which fell from 10.4 to 1.9 as S rose. That moved the peak from 1,300 to 3,000 substrate. The constants 318 and
+  4,111, and the comparison with acetylcholinesterase, rest on it.
+- *The raw counts behind it are sound, for that engine.* They are totals over 11 ticks, in `vmax.ods`, and the
+  2009 emulation reproduces them. But their shape comes from sharing a window, not from enzymes being busy.
+- *The exponential fitted to NAND is a fair approximation.* It isn't the exact solution, but fits it to 0.0004.
+  The fitted k is about 3% below √5·r/M.
+- *The fall in rate at high cofactor was caused by the window.*
+- *The exact cofactor rates cannot be traced.* They come from an engine older than any archived source: in the
+  oldest one we have, that program computes a value but never releases it, so it could not change any wires.
 
 Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
 consistency, and stays in tests.
@@ -324,48 +348,33 @@ the first real evidence for or against separability. The capped sample must also
 with its error against exact storage measured at several caps, including how often it loses a rare best
 answer.
 
-**Measured so far** (`spikes/window_scaling.py`, Fibonacci(5), 8 runs each). Three things limit settling:
+**Measured so far.** Three things limited how fast programs settle:
 
 1. *Taking the first fit (fixed).* `join()` bound the first sum it met and gave up if that sum's answers were
-   missing, even when another sum was ready. Enzymes now try other particles until every pattern fits. With
-   100 queries and everything in the window, settling fell from about 87 ticks to 20, and from about 30 s to
-   0.2 s.
-2. *The window (still there).* With 100 queries, windows of 50, 100, 200 and 400 settle in about 930, 230,
-   86 and 39 ticks. With the window fixed at 100, going from 100 to 300 queries takes 230 to 2,170 ticks. The
-   slow part is the end: the last sum and its two answers must be drawn together, which takes about
-   (population / window)³ ticks. Measurements match that within their error.
+   missing, even when another sum was ready. Enzymes now try other particles until every pattern fits.
+2. *Everyone trying the same thing (fixed).* Equal enzymes all searched in the same order, so if the first
+   choice fitted but its `when` was false, they all picked it again and all failed. Each now starts from a
+   random particle in its place. TSP settled about four times sooner.
+3. *Meeting (inherent).* The last sum and its two answers must land in one of V places together, which takes
+   about V² ticks. Fibonacci(5) with 100 queries settles in about 39, 83, 308 and 1,208 ticks with 3, 5, 10 and 20
+   places: close to 3V². The number of queries hardly matters: 200 in 10 places take 284, and 300 in 5
+   places take 99.
 
-So the window must grow with the population. The search makes that affordable: 100, 200 and 400 queries with
-matching windows all settle in 230 to 250 ticks, and take 0.3, 0.5 and 0.9 seconds.
-
-3. *Everyone trying the same thing (fixed).* In a tick, equal enzymes all searched in the same order. If the
-   first choice fitted but its `when` was false, they all picked it again and all failed. Each enzyme now
-   starts looking from a random place in the window.
-
-| Program | Before | Random start |
-|---|---|---|
-| TSP, window 100 / 200 / 400: ticks to settle | 2,624 / 2,374 / 2,340 | 666 / 315 / 162 |
-| NAND: share of ones (theory 0.618) | 0.6185 ± 0.0004 | 0.6182 ± 0.0004 |
-| NAND chain: ticks to finish | 100 ± 3 | 102 ± 4 |
-| Fibonacci, window 100: ticks to settle | 244 ± 13 | 226 ± 8 |
-| Predation: sheep after 60 ticks | 219.2 ± 0.4 | 221.9 ± 0.4 |
-| Predation, fast-growing grass: sheep after 4,000 ticks | 522 ± 5 | 605 ± 6 |
-
-Only programs whose `when` depends on the particles chosen are affected, as expected: NAND and Fibonacci's
-`join()` have no `when`. Predation changes because weak sheep and short grass no longer block every copy of
-an enzyme for the whole tick. A tick usually takes about 5 to 20% longer.
+Every tick now moves every particle, so it costs time in proportion to the population, not to a window. In return,
+far more reactions happen in each tick, and places are independent within a tick, so they could run in
+parallel. That is promising for separability, but not yet measured.
 
 About the search:
-- Equal particles are tried only once, and equal enzymes don't repeat a failed search in the same tick.
+- Equal particles are tried only once, and equal enzymes don't repeat a failed search in the same place and tick.
 - A false `when` is never retried: that would change the odds of `chance`.
-- The worst case is severe: three linked patterns, nothing alike and no match take about window³ tries. So an
-  enzyme stops after `limits.tries` (10,000) and the run reports it. The programs measured needed at most 223.
+- The worst case is severe: three linked patterns, nothing alike and no match take about n³ tries among n
+  particles in a place. So an enzyme stops after `limits.tries` (10,000) and the run reports it.
 
 ### Phase 7: Research, pick by interest
-- Fixed-size window versus Gillespie-style event timing. In our engine the window is the only cause of
-  saturation in the kinetics curves (Phase 3).
-- Enzymes that stay busy: a bound complex that takes time to release its product, as real ones do. That is
-  what gives real enzymes their top speed.
+- Gillespie-style event timing, compared with places and fixed ticks. At most one reaction per enzyme per tick is
+  what still limits speed when substrate is plentiful.
+- Enzymes that stay busy: a bound complex that takes time to release its product, as real ones do. It works
+  today with helper enzymes (Phase 3); a direct way to write it would be simpler.
 - Shape- and size-dependent diffusion, where the 2010 work stopped.
 - N-grams and tree-aware statistics, both as storage for very large, repetitive populations and as a
   source of mutation, since they produce plausible new particles.
@@ -375,8 +384,8 @@ About the search:
 
 ## 7. Risks
 
-- **Performance.** Pure Python may be slow for large programs. Phases 2–3 only need the 2009 scale (about
-  100–1,000 particles sampled per tick); Phase 6 handles the rest.
+- **Performance.** Pure Python may be slow for large programs. Phases 2–3 only need the 2009 scale (up to
+  a few thousand particles); Phase 6 handles the rest.
 - **A capped sample can drop rare species**, perhaps the best tour. Options include protecting chosen
   species from thinning.
 - **Corrected results may be less flattering.** Better to learn that in Phase 3 than after Phase 6.
@@ -389,6 +398,10 @@ Still open; I've assumed the first option.
 
 - **Goal:** a research platform for testing the parallelism claim. *Or* a teaching tool or demo, which
   would move visualisation up to Phase 3.
+
+**Decided 2026-12-26:** where possible and realistic, the simulation should behave as real protein interactions do.
+If it does the opposite, the simulation changes. Hence `places`, not a window. Theory and practice should agree for
+sound reasons: predictions are derived from the rules, never fitted.
 
 **Decided 2026-12-26:** the language and example programs are correct on their own terms, with no
 allowances for past mistakes. The 2009 behaviour is imitated only in tests, to check consistency.

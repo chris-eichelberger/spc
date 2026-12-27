@@ -3,6 +3,7 @@
 import cmath
 import itertools
 import math
+import random
 import statistics
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -12,10 +13,14 @@ import pytest
 from java2009 import run_fibonacci, run_kinetics
 
 from spc.config import parse_config
+from spc.engine import Compartment
+from spc.language import parse_program
+from spc.protein import Protein
 from spc.runner import Simulation, load
+from spc.storage import ExactCounts
 
 ROOT = Path(__file__).parent.parent
-WORKERS = 8
+WORKERS = 12
 
 
 def simulate(name: str, **changes: object) -> Simulation:
@@ -29,7 +34,7 @@ def counts(simulation: Simulation) -> list[dict[str, int]]:
 
 
 def share_of_ones(seed: int) -> float:
-    rows = [r for r in counts(simulate("nand", seed=seed)) if r["tick"] > 300]
+    rows = [r for r in counts(simulate("nand", seed=seed)) if r["tick"] > 50]
     return statistics.mean(r["ones"] / (r["ones"] + r["zeros"]) for r in rows)
 
 
@@ -50,7 +55,7 @@ def test_nand_chain_moves_everything_to_the_last_stage() -> None:
 
 
 def settled_fibonacci(seed: int) -> dict[str, int]:
-    simulation = simulate("fibonacci", seed=seed, observe_every=800)
+    simulation = simulate("fibonacci", seed=seed, observe_every=400)
     list(simulation.rows())
     return {str(p): n for p, n in simulation.store.largest(100)}
 
@@ -63,7 +68,7 @@ def test_fibonacci_settles_on_its_answer() -> None:
 
 def finished_tsp(seed: int) -> tuple[list[int | None], list[list[int]], dict[tuple[int, int], int]]:
     """The shortest tour at each measurement, the tours at the end, and the distances."""
-    simulation = simulate("tsp", seed=seed, observe_every=50)
+    simulation = simulate("tsp", seed=seed, observe_every=10)
     shortest = [row["shortest tour"] for row in simulation.rows()]
     final: dict[str | int, list[list[int]]] = {}
     for particle, _ in simulation.store.largest(10**6):
@@ -89,31 +94,48 @@ def test_tsp_ends_with_only_the_shortest_round_trip() -> None:
 
 
 def predation(seed: int) -> list[dict[str, int]]:
-    return counts(simulate("predation", seed=seed, ticks=1000, observe_every=10))
+    return counts(simulate("predation", seed=seed, observe_every=10))
 
 
 def test_wolves_and_sheep_live_together() -> None:
     with ProcessPoolExecutor(WORKERS) as pool:
         for rows in pool.map(predation, range(8)):
-            assert min(row["sheep"] for row in rows) >= 5
-            assert min(row["wolves"] for row in rows) >= 30
-            # The first boom in sheep feeds one in wolves.
+            assert min(row["sheep"] for row in rows) >= 10
+            assert min(row["wolves"] for row in rows) >= 10
+            # In the first 300 ticks, a boom in sheep feeds one in wolves.
             sheep_peak, wolf_peak = (
-                max(rows[:50], key=lambda row: row[name])["tick"] for name in ("sheep", "wolves")
+                max(rows[:30], key=lambda row: row[name])["tick"] for name in ("sheep", "wolves")
             )
             assert sheep_peak < wolf_peak
 
 
-def oscillators(window: int, ticks: int, seed: int) -> list[complex]:
+def share_of(copies: int, places: int, most: int = 60) -> list[float]:
+    """The chance that a place holds 0, 1, 2... of these, as each lands in one at random."""
+    return [
+        math.comb(copies, n) * (1 / places) ** n * (1 - 1 / places) ** (copies - n)
+        for n in range(min(copies, most) + 1)
+    ]
+
+
+def expected_speed(enzyme: int, substrate: int, places: int) -> float:
+    """Reactions in a tick: in each place, whichever is scarcer decides."""
+    return places * sum(
+        min(e, s) * p * q
+        for e, p in enumerate(share_of(enzyme, places))
+        for s, q in enumerate(share_of(substrate, places))
+    )
+
+
+def oscillators(places: int, ticks: int, seed: int) -> list[complex]:
     """Average displacement and velocity at every tick, as a share of the first displacement."""
-    rows = counts(simulate("oscillator", window=window, ticks=ticks, seed=seed))
+    rows = counts(simulate("oscillator", places=places, ticks=ticks, seed=seed))
     start = rows[0]["total displacement"]
     return [complex(r["total displacement"], r["total velocity"]) / start for r in rows]
 
 
 def test_oscillators_that_step_together_follow_a_cosine() -> None:
-    """A window that holds everything lets each of them step in every tick."""
-    for t, average in enumerate(oscillators(200, 400, 1)):
+    """In a single place, each of them steps in every tick."""
+    for t, average in enumerate(oscillators(1, 400, 1)):
         assert average.real == pytest.approx(math.cos(0.02 * t), abs=0.015)
 
 
@@ -122,7 +144,7 @@ def test_oscillators_that_drift_apart_fade_as_predicted() -> None:
     ticks = 1000
     with ProcessPoolExecutor(WORKERS) as pool:
         runs = list(pool.map(partial(oscillators, 100, ticks), range(8)))
-    p = 0.472  # measured, as it depends on how many of each kind the window happens to hold
+    p = expected_speed(100, 100, places=100) / 100
     for t in range(0, ticks + 1, 50):
         predicted = (1 - p + p * cmath.exp(-0.02j)) ** t
         assert statistics.mean(abs(run[t]) for run in runs) == pytest.approx(
@@ -131,6 +153,9 @@ def test_oscillators_that_drift_apart_fade_as_predicted() -> None:
         assert statistics.mean(run[t].real for run in runs) == pytest.approx(
             predicted.real, abs=0.03
         )
+
+
+# --- reaction rates, which should behave as real ones do
 
 
 def with_constants(name: str, ticks: int, seed: int, **constants: int) -> list[dict[str, int]]:
@@ -143,59 +168,95 @@ def first_speed(enzyme: int, substrate: int) -> float:
     """Reactions in the first tick, averaged over many runs."""
     amounts = {"enzyme": enzyme, "substrate": substrate}
     return statistics.mean(
-        with_constants("kinetics", 1, seed, **amounts)[1]["convert reactions"]
-        for seed in range(200)
+        with_constants("kinetics", 1, seed, **amounts)[1]["convert reactions"] for seed in range(60)
     )
 
 
-def expected_speed(enzyme: int, substrate: int, others: int = 0, window: int = 100) -> float:
-    """The average of whichever is scarcer in a random window, enzyme or substrate."""
-    total = enzyme + substrate + others
-    ways = math.comb(total, window)
-    return sum(
-        min(e, s)
-        * math.comb(enzyme, e)
-        * math.comb(substrate, s)
-        * math.comb(others, window - e - s)
-        / ways
-        for e in range(min(enzyme, window) + 1)
-        for s in range(min(substrate, window - e) + 1)
-    )
-
-
-def test_speed_is_whatever_is_scarcer_in_the_window() -> None:
-    """Not a Michaelis-Menten enzyme: when substrate is scarce, more enzyme makes this slower."""
-    cases = [(500, 200), (1000, 200), (2000, 200), (1000, 1000), (1000, 5000)]
+def test_more_enzyme_or_more_substrate_makes_a_reaction_faster() -> None:
+    cases = [(500, 200), (1000, 200), (2000, 200), (1000, 1000), (1000, 20000), (2000, 20000)]
     with ProcessPoolExecutor(WORKERS) as pool:
         speeds = list(pool.map(first_speed, *zip(*cases, strict=True)))
     for case, speed in zip(cases, speeds, strict=True):
-        assert speed == pytest.approx(expected_speed(*case), abs=1)
-    assert speeds[0] > 1.5 * speeds[1] > 2 * speeds[2]
+        # Counts vary by about their square root; allow four standard errors of 60 runs.
+        assert speed == pytest.approx(expected_speed(*case, 5000), abs=4 * (speed / 60) ** 0.5)
+    # Doubling the enzyme nearly doubles the speed, whether substrate is scarce or plentiful.
+    assert speeds[1] / speeds[0] == pytest.approx(1.9, abs=0.15)
+    assert speeds[2] / speeds[1] == pytest.approx(1.9, abs=0.15)
+    assert 1.95 < speeds[5] / speeds[4] < 2.05
 
 
-def test_the_speed_curve_has_the_michaelis_menten_shape_while_substrate_is_scarce() -> None:
-    for substrate in (50, 100, 200, 400, 700):
-        shape = 100 * substrate / (substrate + 1000)
-        assert expected_speed(1000, substrate) == pytest.approx(shape, rel=0.005)
-    # It never nears the 100 in that formula, which would be the top speed. It peaks at half.
-    assert max(expected_speed(1000, s) for s in range(500, 2000, 50)) < 50
+def test_speed_follows_mass_action_when_all_is_scarce_and_the_enzyme_when_it_is_not() -> None:
+    assert expected_speed(100, 100, 5000) == pytest.approx(100 * 100 / 5000, rel=0.02)
+    assert expected_speed(1000, 50000, 5000) == pytest.approx(1000, rel=0.001)
 
 
-def total_reactions(substrate: int) -> float:
+def test_bystanders_make_no_difference() -> None:
+    rules = parse_program("enzyme convert(): consume substrate() emit product()")
+    speeds = []
+    for bystanders in (0, 4000):
+        total = 0
+        for seed in range(100):
+            made = Compartment(rules, ExactCounts(), 1000, random.Random(seed))
+            for head, copies in (("convert", 200), ("substrate", 200), ("idle", bystanders)):
+                made.add(Protein(head), copies)
+            total += len(made.tick())
+        speeds.append(total / 100)
+    for speed in speeds:
+        assert speed == pytest.approx(expected_speed(200, 200, 1000), abs=2.5)
+
+
+def test_substrate_runs_down_at_the_expected_speed() -> None:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        runs = list(pool.map(partial(with_constants, "kinetics", 50), range(8)))
+    left = 1000.0
+    for t in range(51):
+        assert statistics.mean(run[t]["substrate"] for run in runs) == pytest.approx(left, abs=20)
+        left -= expected_speed(1000, round(left), 5000)
+
+
+BINDING = """
+enzyme collide(): consume free() substrate() emit complex()
+enzyme part(): consume complex() when chance(25, 1000) emit free() substrate()
+"""
+BINDING_PLACES = 400
+HELPERS = {"collide": 5, "part": 2}  # in each place, on average
+# Each `part` in the same place as a complex has a try at it, and their number is Poisson.
+RELEASE = 1 - math.exp(-HELPERS["part"] * 25 / 1000)
+
+
+def bound_speed(enzyme: int, substrate: int, seed: int) -> float:
+    """How often complexes come apart per tick, once the number of them is steady."""
+    rules = parse_program(BINDING)
+    made = Compartment(rules, ExactCounts(), BINDING_PLACES, random.Random(seed))
+    for head, copies in (("free", enzyme), ("substrate", substrate)):
+        made.add(Protein(head), copies)
+    for head, copies in HELPERS.items():
+        made.add(Protein(head), copies * BINDING_PLACES)
+    for _ in range(100):
+        made.tick()
     return statistics.mean(
-        with_constants("kinetics", 11, seed, substrate=substrate)[-1]["product"]
-        for seed in range(40)
+        sum(enzyme.head == "part" for enzyme, _ in made.tick()) for _ in range(600)
     )
 
 
-def test_reactions_in_eleven_ticks_allow_for_substrate_running_out() -> None:
-    amounts = [100, 500, 1000, 2000, 5000]
+def test_enzymes_that_stay_bound_follow_michaelis_menten() -> None:
+    """Nothing here is fitted: the top speed and the constant both follow from the rules.
+
+    An enzyme and a substrate meet with chance 1 / places, and a complex parts with chance RELEASE.
+    So the top speed is RELEASE * enzyme, and the constant is RELEASE * places.
+    """
+    constant = RELEASE * BINDING_PLACES
+    cases = [(20, 10), (20, 20), (20, 40), (20, 160), (40, 160)]
+    jobs = [(*case, seed) for case in cases for seed in range(8)]
     with ProcessPoolExecutor(WORKERS) as pool:
-        for substrate, total in zip(amounts, pool.map(total_reactions, amounts), strict=True):
-            left = substrate
-            for _ in range(11):
-                left -= round(expected_speed(1000, left, substrate - left))
-            assert total == pytest.approx(substrate - left, rel=0.04)
+        speeds = list(pool.map(bound_speed, *zip(*jobs, strict=True)))
+    for i, (enzyme, substrate) in enumerate(cases):
+        # The equation is about free substrate, which is what complexes don't hold.
+        b = enzyme + substrate + constant
+        complexes = (b - math.sqrt(b * b - 4 * enzyme * substrate)) / 2
+        free = substrate - complexes
+        predicted = RELEASE * enzyme * free / (constant + free)
+        assert statistics.mean(speeds[8 * i : 8 * i + 8]) == pytest.approx(predicted, rel=0.07)
 
 
 # Average reactions in 11 ticks for each amount of substrate, over 20 runs, from
@@ -219,7 +280,18 @@ def test_with_the_2009_quirks_the_engine_matches_the_saved_kinetics() -> None:
 
 
 def nand_with_cofactor(cofactor: int, seed: int) -> list[dict[str, int]]:
-    return with_constants("nand_cofactor", 120, seed, cofactor=cofactor)
+    return with_constants("nand_cofactor", 60, seed, cofactor=cofactor)
+
+
+def expected_nand_speed(cofactor: int) -> float:
+    """In each place, the scarcest of pairs of wires, enzymes and cofactors decides."""
+    wires, enzymes, cofactors = (share_of(n, 1000, 30) for n in (2000, 1000, cofactor))
+    return 1000 * sum(
+        min(w // 2, e, c) * p * q * r
+        for w, p in enumerate(wires)
+        for e, q in enumerate(enzymes)
+        for c, r in enumerate(cofactors)
+    )
 
 
 def test_nand_with_a_cofactor_follows_its_rate_equation() -> None:
@@ -228,18 +300,23 @@ def test_nand_with_a_cofactor_follows_its_rate_equation() -> None:
     The solution is close to the exponential fitted in 2009, but isn't one.
     """
     root5, settled = math.sqrt(5), (math.sqrt(5) - 1) / 2
-    amounts = [0, 500, 2000, 5000]
+    amounts = [0, 100, 500, 2000, 8000]
+    jobs = [(cofactor, seed) for cofactor in amounts for seed in range(8)]
     with ProcessPoolExecutor(WORKERS) as pool:
-        for cofactor, rows in zip(
-            amounts, pool.map(nand_with_cofactor, amounts, [1] * 4), strict=True
-        ):
-            speed = 2000 * cofactor / (30000 + cofactor)  # the cofactor is the scarcest
-            measured = statistics.mean(row["nand reactions"] for row in rows[1:])
-            assert measured == pytest.approx(speed, rel=0.05)
-            for t, row in enumerate(rows):
-                u = (settled - 0.5) / (settled + 1.5) * math.exp(-root5 * speed / 20000 * t)
-                share = (settled - u * (settled + 1)) / (1 + u)
-                assert row["ones"] / 20000 == pytest.approx(share, abs=0.012)
+        runs = list(pool.map(nand_with_cofactor, *zip(*jobs, strict=True)))
+    speeds = []
+    for i, cofactor in enumerate(amounts):
+        group, speed = runs[8 * i : 8 * i + 8], expected_nand_speed(cofactor)
+        measured = statistics.mean(row["nand reactions"] for rows in group for row in rows[1:])
+        assert measured == pytest.approx(speed, rel=0.03)
+        speeds.append(measured)
+        for t in range(61):
+            u = (settled - 0.5) / (settled + 1.5) * math.exp(-root5 * speed / 2000 * t)
+            share = (settled - u * (settled + 1)) / (1 + u)
+            assert statistics.mean(rows[t]["ones"] for rows in group) / 2000 == pytest.approx(
+                share, abs=0.015
+            )
+    assert speeds == sorted(speeds)  # more cofactor never slows it, as it did in 2009
 
 
 def saved_java_run() -> tuple[list[str], dict[int, list[int]]]:

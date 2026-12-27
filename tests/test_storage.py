@@ -57,17 +57,15 @@ def test_sum() -> None:
     assert filled(B=1).sum(values.get) == 0
 
 
-def test_sampling_is_without_replacement_and_leaves_the_store_alone() -> None:
+def test_shuffling_gives_everything_and_leaves_the_store_alone() -> None:
     store = filled(A=3, B=2)
-    assert Counter(store.sample(99, random.Random(0))) == {A: 3, B: 2}
+    assert Counter(store.shuffled(random.Random(0))) == {A: 3, B: 2}
     assert store.total == 5
-    assert filled().sample(5, random.Random(0)) == []
+    assert filled().shuffled(random.Random(0)) == []
 
 
-def test_sampling_is_fair() -> None:
-    store, rng = filled(A=60, B=30, C=10), random.Random(1)
-    seen = Counter(p for _ in range(3000) for p in store.sample(10, rng))
-    first = Counter(store.sample(10, rng)[0] for _ in range(3000))
+def test_shuffling_is_fair() -> None:
+    store, rng = filled(A=6, B=3, C=1), random.Random(1)
+    first = Counter(store.shuffled(rng)[0] for _ in range(4000))
     for particle, share in ((A, 0.6), (B, 0.3), (C, 0.1)):
-        assert seen[particle] / 30000 == pytest.approx(share, abs=0.015)
-        assert first[particle] / 3000 == pytest.approx(share, abs=0.035)
+        assert first[particle] / 4000 == pytest.approx(share, abs=0.03)

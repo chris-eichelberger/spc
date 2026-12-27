@@ -20,7 +20,7 @@ BASE = {
     "enzymes": "bump.spc",
     "seed": 5,
     "ticks": 10,
-    "window": 20,
+    "places": 3,
     "constants": {"many": 30},
     "infuse": [{"copies": "$many", "particles": ["A(0)", "bump($many)"]}],
     "observe": [{"name": "start", "count": "A(0)"}],
@@ -212,7 +212,7 @@ def test_a_runaway_run_stops_and_keeps_its_results(
 ) -> None:
     (tmp_path / "copy.spc").write_text("enzyme copy(): keep copy() emit copy()")
     settings = {
-        "enzymes": "copy.spc", "ticks": 1000, "window": 10,
+        "enzymes": "copy.spc", "ticks": 1000, "places": 1,
         "infuse": [{"copies": 5, "particles": ["copy()"]}], "limits": {"particles": 50},
     }  # fmt: skip
     path = tmp_path / "copy.json"
@@ -230,7 +230,7 @@ def test_searches_cut_short_are_reported(
 ) -> None:
     (tmp_path / "add.spc").write_text("enzyme add(): consume n(x) n(y) n(x + y + 1)")
     settings = {
-        "enzymes": "add.spc", "ticks": 3, "window": 50,
+        "enzymes": "add.spc", "ticks": 3, "places": 1,
         "infuse": [{"copies": 1, "particles": ["add()", *(f"n({2 * i})" for i in range(20))]}],
     }  # fmt: skip
     path = tmp_path / "add.json"
@@ -270,7 +270,8 @@ def test_interrupting_keeps_results(
     [
         ({"ticks": "5"}, "ticks: input should be a valid integer"),
         ({"ticks": None}, "ticks: "),
-        ({"window": 0}, "window: "),
+        ({"places": 0}, "places: "),
+        ({"window": 100}, "window: is not a known setting"),
         ({"sead": 1}, "sead: is not a known setting"),
         ({"constants": {"a b": 1}}, "constants.a b: names use letters"),
         ({"constants": {"many": 1.5}}, "constants.many: "),

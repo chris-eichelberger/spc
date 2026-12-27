@@ -20,8 +20,8 @@ class Storage(Protocol):
         """Raises ValueError if there are too few."""
         ...
 
-    def sample(self, size: int, rng: random.Random) -> list[Protein]:
-        """Up to `size` particles in random order, without replacement. They stay in storage."""
+    def shuffled(self, rng: random.Random) -> list[Protein]:
+        """Every particle, in random order. They stay in storage."""
         ...
 
     def count(self, fits: Callable[[Protein], bool]) -> int:
@@ -69,9 +69,10 @@ class ExactCounts:
             self._counts[particle] = present - copies
         self._total -= copies
 
-    def sample(self, size: int, rng: random.Random) -> list[Protein]:
-        size = min(size, self._total)
-        return rng.sample(list(self._counts), size, counts=list(self._counts.values()))
+    def shuffled(self, rng: random.Random) -> list[Protein]:
+        particles = list(self._counts.elements())
+        rng.shuffle(particles)
+        return particles
 
     def count(self, fits: Callable[[Protein], bool]) -> int:
         return sum(copies for particle, copies in self._counts.items() if fits(particle))

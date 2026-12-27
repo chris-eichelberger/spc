@@ -15,12 +15,12 @@ from spc.storage import ExactCounts
 def compartment(
     source: str,
     contents: Mapping[str, int],
-    window: int = 100,
+    places: int = 1,
     seed: int = 0,
     limits: Limits | None = None,
 ) -> Compartment:
     rules = parse_program(source)
-    made = Compartment(rules, ExactCounts(), window, random.Random(seed), limits)
+    made = Compartment(rules, ExactCounts(), places, random.Random(seed), limits)
     for text, copies in contents.items():
         made.add(parse_particle(text, rules), copies)
     return made
@@ -69,9 +69,19 @@ def test_an_enzyme_that_did_nothing_can_still_be_bound() -> None:
         assert len(compartment(source, {"idle()": 1, "eat()": 1}, seed=seed).tick()) == 1
 
 
-def test_only_the_window_takes_part() -> None:
-    made = compartment("enzyme make(): emit A()", {"make()": 50}, window=8)
-    assert len(made.tick()) == 8
+def test_every_enzyme_gets_a_turn_wherever_it_is() -> None:
+    made = compartment("enzyme make(): emit A()", {"make()": 50}, places=8)
+    assert len(made.tick()) == 50
+
+
+@pytest.mark.parametrize("places", [1, 4, 20])
+def test_particles_meet_only_if_they_land_in_the_same_place(places: int) -> None:
+    source = "enzyme eat(): consume A()"
+    met = sum(
+        len(compartment(source, {"eat()": 1, "A()": 1}, places, seed).tick())
+        for seed in range(4000)
+    )
+    assert met / 4000 == pytest.approx(1 / places, abs=0.03)
 
 
 def test_built_enzymes_join_in() -> None:
@@ -153,10 +163,10 @@ def programs(draw: st.DrawFn) -> str:
 @settings(max_examples=150)
 @given(programs(), st.integers(0, 2**32), st.integers(1, 40))
 def test_the_population_changes_by_exactly_what_reactions_say(
-    source: str, seed: int, window: int
+    source: str, seed: int, places: int
 ) -> None:
     start = {f"{label}({n})": 4 for label in LABELS + ENZYMES for n in range(3)}
-    made = compartment(source, start, window, seed)
+    made = compartment(source, start, places, seed)
     for _ in range(8):
         before = contents(made)
         used: Counter[Protein] = Counter()
@@ -168,7 +178,6 @@ def test_the_population_changes_by_exactly_what_reactions_say(
             consumed.update(reaction.consumed)
             emitted.update(reaction.emitted)
         assert used <= before  # nothing is used twice
-        assert used.total() <= window
         after = contents(made)
         assert after == before - consumed + emitted
         assert made.store.total == after.total()

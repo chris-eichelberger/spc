@@ -8,7 +8,7 @@ A run is described by a JSON file, which names a file of enzymes written in the
   "enzymes": "nand_chain.spc",
   "seed": 1,
   "ticks": 200,
-  "window": 100,
+  "places": 10,
   "constants": { "data": 150 },
   "infuse": [
     { "copies": "$data", "particles": ["wire(0, 0)", "wire(0, 1)"] },
@@ -24,7 +24,7 @@ A run is described by a JSON file, which names a file of enzymes written in the
 |---|---|
 | `enzymes` | The `.spc` file, relative to this one. |
 | `ticks` | How long to run. |
-| `window` | How many particles are sampled each tick. |
+| `places` | The volume, as a number of places where particles can meet. See [below](#what-happens-in-a-tick). |
 | `infuse` | What is present at the start: this many `copies` of each of the `particles`. |
 | `seed` | Optional. The same seed gives the same results. Without one, a seed is chosen and saved. |
 | `constants` | Optional. Integers used as `$name` in the enzymes, `copies`, `particles` and `observe`. |
@@ -53,10 +53,24 @@ Each entry in `observe` has a name and one measurement:
 
 ## What happens in a tick
 
-1. Up to `window` particles are drawn at random, without replacement.
-2. Each enzyme among them gets one turn, in the order drawn, and can bind only what is in the window. It
-   starts looking from a random place there. An enzyme that another enzyme has already bound loses its turn.
+1. Every particle lands in one of the `places` at random, wherever it was before.
+2. Each enzyme gets one turn, in random order, and can bind only what is in the same place. If several
+   particles there would do, it picks at random. An enzyme that another has already bound loses its turn.
 3. All the changes are applied together, so new particles can take part from the next tick.
+
+### Choosing the number of places
+
+As in a real solution, reactions speed up when there is more to react, and slow down when the same
+particles are spread over a larger volume. With E enzymes and S substrates in V places:
+
+- When both are scarce (well under one per place), about E·S/V react per tick. This is the law of mass action.
+- When substrate is plentiful, nearly every enzyme finds some, so about E react per tick.
+- Particles that take no part make no difference.
+
+A reaction that needs three scarce particles is much slower, as all three must land in one place: a given three
+do so once in V² ticks. Fewer places make programs with such reactions finish sooner. To make a run larger at
+the same speed, multiply `places` and every `copies` by the same number; only the last few particles to
+react will then take longer to meet.
 
 ## Limits
 

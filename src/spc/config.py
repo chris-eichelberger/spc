@@ -73,7 +73,7 @@ class LimitSettings(_Section):
 class Config(_Section):
     enzymes: str
     ticks: Annotated[int, Field(ge=0)]
-    window: Annotated[int, Field(ge=1)]
+    places: Annotated[int, Field(ge=1)]
     seed: Annotated[int, Field(ge=0)] | None = None
     constants: dict[ConstantName, Constant] = {}
     infuse: Annotated[list[Infusion], Field(min_length=1)]
