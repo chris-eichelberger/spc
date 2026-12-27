@@ -6,14 +6,13 @@ Written 2026-12-26, from a review of `reference/` (Java, 2004–2010).
 the saved experiments. Replace the storage, matching bookkeeping, XML and GUI. Get one compartment
 provably correct first, then build the part that was never demonstrated: many local contexts in parallel.
 
-## Where things stand (2026-12-26)
+## Where things stand (2026-12-27)
 
 Phases 0 to 2 are done. In Phase 3 every program runs and is checked against theory, and the fixed-size window has
-been replaced by a fixed volume. `spc sweep` repeats runs and averages them. **Next, in order:**
+been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either. **Next, in order:**
 
-1. `spc plot`: plot a run or a sweep (this adds `matplotlib`).
-2. A short note for each program on old versus corrected results.
-3. Delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
+1. A short note for each program on old versus corrected results.
+2. Delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
 
 Then Phase 4, conservation of mass and energy. One thing to weigh first: whether the language should have
 a direct way to write an enzyme that stays bound (Phase 7), since real kinetics depends on it.
@@ -172,7 +171,8 @@ src/spc/
   runner.py      runs a configuration and saves the results
   bands.py       averages, and how far to trust them
   sweep.py       repeats a run over many seeds and values
-  cli.py         spc run and spc sweep   (plot in Phase 3)
+  plot.py        draws the results of a run or a sweep
+  cli.py         spc run, spc sweep and spc plot
 programs/        ported experiments (.json + .spc)
 tests/
 ```
@@ -183,7 +183,7 @@ tests/
   per compartment).
 - **Standards are enforced.** Ruff checks for Pythonic style and mypy, in strict mode, for complete type
   hints. Both run as part of `uv run pytest`.
-- **Dependencies:** `pydantic` now, `numpy` and `matplotlib` when first needed; for development `pytest`,
+- **Dependencies:** `pydantic` and `matplotlib`, and `numpy` when first needed; for development `pytest`,
   `hypothesis`, `ruff`, `mypy`.
   All managed by `uv`, with `requires-python = ">=3.14"`.
 
@@ -238,11 +238,14 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-All the programs now run. Still to do: plots, and notes on old versus corrected results.
+All the programs now run. Still to do: notes on old versus corrected results.
 
 **Sweeps (done):** `spc sweep` repeats a run with many seeds and over values of one setting, giving averages with 95%
 ranges ([docs/sweeps.md](docs/sweeps.md)). In tests, those ranges hold a known true average 95% of the time, for 3, 5
 and 20 runs. For NAND with 8 amounts of cofactor, all 8 ranges held the number of reactions that theory predicts.
+
+**Plots (done):** `spc plot` draws a run or a sweep, with 95% ranges for averages ([docs/plots.md](docs/plots.md)). Only
+measurements with the same unit share an axis.
 
 **Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
 waits for two answers, so each answer has exactly one use and none can be stranded. 100 copies of query(5)

@@ -28,9 +28,16 @@ change a constant. To repeat a run with many seeds, or over a range of values, a
 uv run spc sweep programs/nand_cofactor.json --runs 20 --vary cofactor=0:2000:500
 ```
 
+To draw the results of either, which makes `plot.png` in their folder:
+
+```bash
+uv run spc plot runs/nand-001
+```
+
 - [docs/configuration.md](docs/configuration.md): how to describe a run in JSON
 - [docs/language.md](docs/language.md): how to write enzymes
 - [docs/sweeps.md](docs/sweeps.md): repeated runs, and how to read their averages
+- [docs/plots.md](docs/plots.md): what the plots show
 - [docs/changes-since-2009.md](docs/changes-since-2009.md): how this differs from the Java version
 - `programs/`: example programs. NAND, Fibonacci, TSP, predation, an oscillator and two reaction-rate
   experiments, all ready to run.

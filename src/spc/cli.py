@@ -74,6 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     shared.add_argument(
         "--out", type=Path, default=Path("runs"), help="where to make the results folder (runs/)"
     )
+    shared.add_argument("--plot", action="store_true", help="also draw the results")
     run = commands.add_parser("run", parents=[shared], help="run a simulation and save its results")
     run.set_defaults(action=run_command)
 
@@ -92,6 +93,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="how many runs at once (one fewer than the processors)",
     )  # fmt: skip
     sweep.set_defaults(action=sweep_command)
+
+    plot = commands.add_parser("plot", help="draw the results of a run or a sweep")
+    plot.add_argument(
+        "config", type=Path, metavar="folder", help="results folder, such as runs/nand-001"
+    )
+    plot.add_argument(
+        "--show", action="append", default=[], metavar="NAME",
+        help="draw this measurement, instead of everything observed; can be repeated",
+    )  # fmt: skip
+    plot.add_argument(
+        "--over-time", action="store_true",
+        help="for a sweep over several values, draw whole runs, not just how they ended",
+    )  # fmt: skip
+    plot.add_argument(
+        "--out", type=Path, help="the file to make: .png, .svg or .pdf (plot.png in the folder)"
+    )
+    plot.set_defaults(action=plot_command)
     return parser
 
 
@@ -137,6 +155,8 @@ def run_command(args: argparse.Namespace) -> int:
         for name, first, last in rows:
             print(f"{name:<{width}}  {_shown(first):>10}  {_shown(last):>10}")
     print(f"\nSaved in {folder}")
+    if args.plot:
+        _plot(folder)
     _warn_if_cut_short(summary["searches_cut_short"], config.limits.tries)
     if summary["stopped"] == FINISHED:
         return 0
@@ -166,6 +186,8 @@ def sweep_command(args: argparse.Namespace) -> int:
     print(f"{args.runs} runs{each}, {summary['seconds']:.1f} s, seeds {seeds}")
     _print_ends([a for a in at_end if a.measurement in sweep.measured], vary)
     print(f"\nSaved in {folder}")
+    if args.plot:
+        _plot(folder)
     _warn_if_cut_short(summary["searches_cut_short"], config.limits.tries)
     if early := summary["stopped_early"]:
         print(
@@ -175,6 +197,21 @@ def sweep_command(args: argparse.Namespace) -> int:
         )
         return 1
     return 0
+
+
+def plot_command(args: argparse.Namespace) -> int:
+    _plot(args.config, args.out, args.show, args.over_time)
+    return 0
+
+
+def _plot(
+    folder: Path, out: Path | None = None, show: Sequence[str] = (), over_time: bool = False
+) -> None:
+    from spc import plot  # matplotlib is slow to load, so only when it's needed
+
+    path = out or folder / ("plot-over-time.png" if over_time else "plot.png")
+    plot.save(plot.read_picture(folder, show, over_time), path)
+    print(f"Drawn in {path}")
 
 
 def _print_ends(averages: Sequence[Average], vary: Vary | None) -> None:
