@@ -4,7 +4,7 @@ Written 2026-12-26, from a review of `reference/` (Java, 2004–2010).
 
 **Recommendation:** rewrite, don't translate. Keep the language, the idea of enzymes as programs, and
 the saved experiments. Replace the storage, matching bookkeeping, XML and GUI. Get one compartment
-provably correct first, then build the part that was never demonstrated: many compartments in parallel.
+provably correct first, then build the part that was never demonstrated: many local contexts in parallel.
 
 ## Where things stand (2026-12-26)
 
@@ -148,7 +148,7 @@ enzyme nand(from, to):
 [`docs/language.md`](docs/language.md) defines the `.spc` language. An enzyme particle is its rule's name
 and parameters, so an enzyme builds another by emitting it.
 
-[`docs/configuration.md`](docs/configuration.md) describes the JSON. Phase 5 will add compartments to it.
+[`docs/configuration.md`](docs/configuration.md) describes the JSON. Phase 5 will add space to it.
 
 - `$name` substitution is the only templating. Anything needing loops (an n-city distance table, an
   n-stage chain) is a short Python function that builds the same configuration.
@@ -167,7 +167,7 @@ src/spc/
   reactions.py   patterns, binding and expressions
   storage.py     what a compartment holds: the interface and its versions
   engine.py      a compartment and its tick
-  space.py       compartments, diffusion, membranes   (Phase 5)
+  space.py       how places connect, and how particles move   (Phase 5)
   config.py      JSON loading and validation
   observe.py     measurements taken during a run
   runner.py      runs a configuration and saves the results
@@ -331,19 +331,62 @@ Questions to settle, each with a small experiment:
 conservation setting that is checked on every reaction, or a documented reason not to have one.
 
 ### Phase 5: Space (the missing half of the thesis)
-Compartment graphs, conserving diffusion with per-species mobility, membranes, and channels (an activator
-pattern plus a pass-through pattern, as in your to-do list). The first program is your two-cell sketch:
-A→B on the left, B→A on the right.
-**Done when** pure diffusion matches the analytic solution, no mass is lost, and Fibonacci or TSP runs with
-its enzymes split across compartments.
+The original aim: each location reacts by its own local concentrations, those spread by diffusion, and a global
+result emerges with no global memory or control. Places already react locally, but they forget. Every particle is
+scattered anywhere in each tick, so no concentration can build up and position carries no information.
+
+**One model, not two.** Rather than add compartments as a layer above places, let places keep their contents and
+connect them to each other. A tick is then: each place reacts by itself, and particles move along connections.
+
+| Idea | In this model |
+|---|---|
+| Well mixed (today) | Every place is connected to every other, and everything moves in each tick |
+| Diffusion | A chance per tick of crossing each connection, set per species; 0 means fixed in place |
+| Membrane | Connections that only some species can cross |
+| Channel | A connection opened by an activator and passing one pattern, as in your to-do list |
+| Compartment or cell | A group of well-mixed places inside a membrane |
+
+**Movement is random, and the gradient emerges.** The 2009 engine compared neighbours, then moved up to 3% of a
+compartment's particles down the difference. That needs each place to know its neighbours' contents, and it created
+mass (finding 5). If each particle moves independently, more leave the fuller side simply because more are
+there. The average flow is the same as diffusion down a gradient, and nothing is created or lost. Giving
+each connection the same chance in both directions makes the resting state uniform, whatever the layout.
+
+**Steps**
+1. Places that persist, with connections laid out as a line, a grid, or all to all. All to all must reproduce
+   today's results, so every current program and test carries over.
+2. Movement per species, then membranes, then channels.
+3. Starting contents and measurements by region, since "how many" now also needs "where".
+4. Programs: your two-cell sketch (A→B on the left, B→A on the right), and the competing NAND and NOR from
+   `nand.tex`: 100 compartments, all empty but two.
+
+**Checks, with every prediction derived first**
+- *Pure diffusion:* the expected contents of every place follow exactly from the connections and chances. No
+  particle is ever gained or lost.
+- *A gradient that lasts:* particles made at one end and decaying everywhere should settle into an exponential
+  curve, whose length follows from the movement and decay chances.
+- *Fast movement* must approach the well-mixed rates of Phase 3. *Slow movement* should make reactions
+  slower, limited by how soon particles meet, as in real cells.
+
+**To settle on the way**
+- *How big is a place?* Everything in one can meet within a tick, so it must hold only a few particles of each
+  reacting kind. Results should not change much when places are made smaller and movement is adjusted to match.
+- *What does it cost programs?* Reactions of three scarce particles are already slow when well mixed. With slow
+  movement they may be far slower, which could favour programs that build up results in stages.
+- *Storage:* contents are now held per place, so many small stores replace one large one. Check whether exact
+  counts are still the right form, and what the capped sample of Phase 6 should then cap.
+
+**Done when** those checks pass and Fibonacci or TSP reaches its answer with its enzymes split across regions.
+It also prepares Phase 6: only particles that cross between regions need communication, where today
+every particle may go anywhere.
 
 ### Phase 6: Scale
 Profile first. Then, in order: index which species can bind which site; fire many identical reactions at
-once; run compartments in parallel, comparing free-threaded Python 3.14 with processes. Rust is a
+once; run regions of places in parallel, comparing free-threaded Python 3.14 with processes. Rust is a
 fallback only if profiling demands it.
 
 Also add the two larger-scale storage versions: shared subtrees, then the capped random sample.
-**Done when** there is a measured scaling curve: work per second against compartments and cores. That is
+**Done when** there is a measured scaling curve: work per second against places and cores. That is
 the first real evidence for or against separability. The capped sample must also hold its memory limit,
 with its error against exact storage measured at several caps, including how often it loses a rare best
 answer.
@@ -398,6 +441,9 @@ Still open; I've assumed the first option.
 
 - **Goal:** a research platform for testing the parallelism claim. *Or* a teaching tool or demo, which
   would move visualisation up to Phase 3.
+
+**Decided 2026-12-27:** space is one model: places that keep their contents, connected to each other. The
+well-mixed volume is the special case where everything can go anywhere. There is no separate compartment layer.
 
 **Decided 2026-12-26:** where possible and realistic, the simulation should behave as real protein interactions do.
 If it does the opposite, the simulation changes. Hence `places`, not a window. Theory and practice should agree for
