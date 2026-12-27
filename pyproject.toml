@@ -28,7 +28,6 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
 addopts = "--strict-markers --strict-config"
 
 [tool.ruff]
@@ -60,6 +59,6 @@ ignore = ["N818"]  # Failed and LimitReached are expected outcomes, not errors
 [tool.mypy]
 strict = true
 files = ["src", "tests", "spikes"]
-mypy_path = ["src", "tests"]
+mypy_path = "src"
 plugins = ["pydantic.mypy"]
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]

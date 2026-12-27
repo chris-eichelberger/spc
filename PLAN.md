@@ -8,13 +8,11 @@ provably correct first, then build the part that was never demonstrated: many lo
 
 ## Where things stand (2026-12-27)
 
-Phases 0 to 2 are done. In Phase 3 every program runs and is checked against theory, and the fixed-size window has
+Phases 0 to 3 are done. Every program runs and is checked against theory, and the fixed-size window has
 been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either.
 [docs/results-since-2009.md](docs/results-since-2009.md) compares old and corrected results.
 
-**Next:** delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
-
-Then Phase 4, conservation of mass and energy. One thing to weigh first: whether the language should have
+**Next:** Phase 4, conservation of mass and energy. One thing to weigh first: whether the language should have
 a direct way to write an enzyme that stays bound (Phase 7), since real kinetics depends on it.
 
 ## 1. What the project was
@@ -237,9 +235,9 @@ your saved data and not just my hard-coded replay.
 run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking for answer 2 could bind
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
-### Phase 3: Bring back the experiments
+### Phase 3: Bring back the experiments (done)
 All the programs now run. [docs/results-since-2009.md](docs/results-since-2009.md) says what each
-showed in 2009, what it shows now, and which old results stand. Still to do: delete the 2009 emulation.
+showed in 2009, what it shows now, and which old results stand.
 
 **Sweeps (done):** `spc sweep` repeats a run with many seeds and over values of one setting, giving averages with 95%
 ranges ([docs/sweeps.md](docs/sweeps.md)). In tests, those ranges hold a known true average 95% of the time, for 3, 5
@@ -296,10 +294,10 @@ binomial, and every prediction follows from that and the rules. Nothing is fitte
   average, so da/dt = (r/M)(1 - a - a²), for r reactions per tick among M wires. The rate rises with the
   cofactor and levels off.
 
-Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
-consistency, and stays in tests.
+Programs are written to be correct, not to resemble 2009. Old behaviour was imitated only in tests, to
+check consistency, and that code is now deleted.
 **Done when** each has a one-command run and plot, plus a short note on old versus corrected results.
-2009 mode is then deleted.
+2009 mode is then deleted. All of this holds.
 
 ### Phase 4: Conservation of mass and energy
 An original goal that was never coded: the dissertation says the system "does not enforce conservation of
@@ -447,7 +445,7 @@ If it does the opposite, the simulation changes. Hence `places`, not a window. T
 sound reasons: predictions are derived from the rules, never fitted.
 
 **Decided 2026-12-26:** the language and example programs are correct on their own terms, with no
-allowances for past mistakes. The 2009 behaviour is imitated only in tests, to check consistency.
+allowances for past mistakes. The 2009 behaviour was imitated only in tests, to check consistency, until Phase 3 was done.
 
 **Decided 2026-12-26:** enzymes are short named rules, not tree programs. They can build each other by
 emitting a rule's name with parameters; editing a rule's structure is left out for now.

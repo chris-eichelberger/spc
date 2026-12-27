@@ -39,5 +39,4 @@ language, and nothing in the simulator or `programs/` depends on it.
 | Predation | Energy stopped at 0 because negative numbers didn't exist | A creature with no energy can only die. The run has 200 or more of each enzyme, not 10, so wolves and sheep live together instead of dying out. (The saved run shows 7 of each surviving, but [they weren't there](results-since-2009.md#predation).) |
 
 Because of these changes, results differ from the saved 2009 runs; [results-since-2009.md](results-since-2009.md) compares
-them, program by program. `tests/java2009.py` imitates the old
-behaviour for one purpose: checking the engine against saved Fibonacci and reaction-rate runs.
+them, program by program.

@@ -196,3 +196,4 @@ uv run spc sweep programs/oscillator.json --plot
 Java wasn't available, so the original was never run again. Its faults were found by reading the code and by imitating
 it on the new engine. The imitation matched the saved Fibonacci run at every checkpoint from tick 5 to 1,000, and the saved
 reaction counts to within 6%. Without the faults, it was far from the saved Fibonacci run.
+Having served its purpose, the imitation was deleted; it is in git history at `ebd8164`, as `tests/java2009.py`.
