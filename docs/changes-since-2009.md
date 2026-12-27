@@ -36,7 +36,8 @@ language, and nothing in the simulator or `programs/` depends on it.
 | Fibonacci | Joining used up only one of two answers, so spare answers piled up for ever; and a match for answer 2 could bind answer 3 | Each split leaves a sum to be done, so every query ends as exactly one answer |
 | Oscillator | The force grew with the square of the displacement, so it wasn't harmonic | A true harmonic oscillator |
 | TSP | Found the shortest path through every city, without returning | Finds the shortest round trip |
-| Predation | Energy stopped at 0 because negative numbers didn't exist | A creature with no energy can only die. The run has 200 or more of each enzyme, not 10, so wolves and sheep live together instead of dying out |
+| Predation | Energy stopped at 0 because negative numbers didn't exist | A creature with no energy can only die. The run has 200 or more of each enzyme, not 10, so wolves and sheep live together instead of dying out. (The saved run shows 7 of each surviving, but [they weren't there](results-since-2009.md#predation).) |
 
-Because of these changes, results differ from the saved 2009 runs. `tests/java2009.py` imitates the old
+Because of these changes, results differ from the saved 2009 runs; [results-since-2009.md](results-since-2009.md) compares
+them, program by program. `tests/java2009.py` imitates the old
 behaviour for one purpose: checking the engine against saved Fibonacci and reaction-rate runs.

@@ -54,6 +54,30 @@ def test_nand_chain_moves_everything_to_the_last_stage() -> None:
     assert last["stage 0"] + last["stage 1"] + last["stage 2"] == 300
 
 
+def nand_chain(seed: int) -> list[dict[str, int]]:
+    return counts(simulate("nand_chain", seed=seed))
+
+
+def nand_chain_speed(wires: float) -> float:
+    """In each of 5 places, the enzymes or the pairs of wires decide, whichever are scarcer."""
+    enzymes, found = share_of(50, 5), share_of(round(wires), 5, 300)
+    return 5 * sum(
+        min(e, w // 2) * p * q for e, p in enumerate(enzymes) for w, q in enumerate(found)
+    )
+
+
+def test_nand_chain_runs_at_the_predicted_speed() -> None:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        runs = list(pool.map(nand_chain, range(20)))
+    stages = [300.0, 0.0, 0.0]
+    for t in range(101):
+        for i, wires in enumerate(stages):
+            average = statistics.mean(run[t][f"stage {i}"] for run in runs)
+            assert average == pytest.approx(wires, abs=4)
+        first, second = map(nand_chain_speed, stages[:2])
+        stages = [stages[0] - first, stages[1] + first - second, stages[2] + second]
+
+
 def settled_fibonacci(seed: int) -> dict[str, int]:
     simulation = simulate("fibonacci", seed=seed, observe_every=400)
     list(simulation.rows())

@@ -9,10 +9,10 @@ provably correct first, then build the part that was never demonstrated: many lo
 ## Where things stand (2026-12-27)
 
 Phases 0 to 2 are done. In Phase 3 every program runs and is checked against theory, and the fixed-size window has
-been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either. **Next, in order:**
+been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either.
+[docs/results-since-2009.md](docs/results-since-2009.md) compares old and corrected results.
 
-1. A short note for each program on old versus corrected results.
-2. Delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
+**Next:** delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
 
 Then Phase 4, conservation of mass and energy. One thing to weigh first: whether the language should have
 a direct way to write an enzyme that stays bound (Phase 7), since real kinetics depends on it.
@@ -49,7 +49,7 @@ or 2 alone breaks the agreement badly. The rest come from **reading** the code.
 |---|---|---|---|
 | 1 | Integer masks match by bit prefix. "Bind the integer 2" also binds 3, since `VALUE(#1)` is a prefix of `VALUE(#1 #0)`. | Tested | Fibonacci built F(4) from F(1)+F(3). That gives 3, the right answer, only because F(1)=F(2). |
 | 2 | A bound particle is removed from the window twice (`evaluate__MATCH`, then `smartRemoveFromContext`). | Tested | Reactions run slower than intended. |
-| 3 | The window is sampled with replacement. | Tested with 4 | Scarce species are overdrawn; the saved data contains counts of `-1`. |
+| 3 | The window is sampled with replacement. | Tested with 4 | Scarce species are overdrawn; the saved data contains counts of `-1`. Monitors ignored them, so animals and paths that had gone still seemed to be there. |
 | 4 | A failed multi-part binding still holds what it had bound, and a used particle can return to the window. | Tested with 3 | Distorts reaction rates. |
 | 5 | With mobility below 1, a diffusing particle is always added to the neighbour but only sometimes removed from the source. | Read | Diffusion creates mass. |
 | 6 | A compartment with fewer than 2 neighbours never diffuses. | Read | A two-compartment system can't exchange anything. |
@@ -238,7 +238,8 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-All the programs now run. Still to do: notes on old versus corrected results.
+All the programs now run. [docs/results-since-2009.md](docs/results-since-2009.md) says what each
+showed in 2009, what it shows now, and which old results stand. Still to do: delete the 2009 emulation.
 
 **Sweeps (done):** `spc sweep` repeats a run with many seeds and over values of one setting, giving averages with 95%
 ranges ([docs/sweeps.md](docs/sweeps.md)). In tests, those ranges hold a known true average 95% of the time, for 3, 5
@@ -252,8 +253,8 @@ waits for two answers, so each answer has exactly one use and none can be strand
 settled in about 80 ticks on average, and within 220 in all of 60 runs. Phase 6 has what limits that.
 
 **TSP (done):** five cities, the same ones as 2009. In 60 of 60 runs, all that remained were copies of the
-shortest round trip, 2,013, within 36 ticks. In 2009, 12 paths were unfinished and 9 of 202 tours were outside the best group
-after 3,000 ticks, for trips that don't return home. More cities would use the same enzymes.
+shortest round trip, 2,013, within 36 ticks. In 2009 the answer was a path that doesn't return home, 1,458, and was also
+right. More cities would use the same enzymes.
 
 **Predation (done):** wolves and sheep live together. The sheep peak first, the wolves about 50 to 250 ticks later,
 and then they keep swinging. None of 20 runs died out within 1,200 ticks. The fewest seen were 36 sheep and 13 wolves,
@@ -294,18 +295,6 @@ binomial, and every prediction follows from that and the rules. Nothing is fitte
 - *NAND with a cofactor (`nand_cofactor`).* Each reaction changes the share of ones, a, by 1 - a - a² wires on
   average, so da/dt = (r/M)(1 - a - a²), for r reactions per tick among M wires. The rate rises with the
   cofactor and levels off.
-
-What the 2009 experiments do and don't show:
-- *The published kinetics figure should not be cited.* It divided reactions by the seconds the computer took,
-  which fell from 10.4 to 1.9 as S rose. That moved the peak from 1,300 to 3,000 substrate. The constants 318 and
-  4,111, and the comparison with acetylcholinesterase, rest on it.
-- *The raw counts behind it are sound, for that engine.* They are totals over 11 ticks, in `vmax.ods`, and the
-  2009 emulation reproduces them. But their shape comes from sharing a window, not from enzymes being busy.
-- *The exponential fitted to NAND is a fair approximation.* It isn't the exact solution, but fits it to 0.0004.
-  The fitted k is about 3% below √5·r/M.
-- *The fall in rate at high cofactor was caused by the window.*
-- *The exact cofactor rates cannot be traced.* They come from an engine older than any archived source: in the
-  oldest one we have, that program computes a value but never releases it, so it could not change any wires.
 
 Programs are written to be correct, not to resemble 2009. Imitating old behaviour is only for checking
 consistency, and stays in tests.
