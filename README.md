@@ -21,10 +21,16 @@ That prints a short report and saves the results in a new folder, `runs/nand-001
 | `summary.json` | How the run ended, final counts and timing |
 | `config.json`, `enzymes.spc` | Everything needed to repeat the run exactly |
 
-Use `--seed`, `--ticks` and `--out` to override the seed, the length and where results go.
+Use `--seed`, `--ticks` and `--out` to override the seed, the length and where results go, and `--set name=value` to
+change a constant. To repeat a run with many seeds, or over a range of values, and average the results:
+
+```bash
+uv run spc sweep programs/nand_cofactor.json --runs 20 --vary cofactor=0:2000:500
+```
 
 - [docs/configuration.md](docs/configuration.md): how to describe a run in JSON
 - [docs/language.md](docs/language.md): how to write enzymes
+- [docs/sweeps.md](docs/sweeps.md): repeated runs, and how to read their averages
 - [docs/changes-since-2009.md](docs/changes-since-2009.md): how this differs from the Java version
 - `programs/`: example programs. NAND, Fibonacci, TSP, predation, an oscillator and two reaction-rate
   experiments, all ready to run.

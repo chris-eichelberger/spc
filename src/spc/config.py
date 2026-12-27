@@ -113,6 +113,24 @@ def parse_config(text: str) -> Config:
         raise ConfigError("\n".join(map(_describe, problems.errors()))) from None
 
 
+def with_setting(config: Config, name: str, value: int) -> Config:
+    """A copy with one constant, or `places`, changed."""
+    data = config.model_dump()
+    if name == "places" and name in config.constants:
+        raise ConfigError("places is both a setting and a constant here; rename the constant")
+    if name == "places":
+        data["places"] = value
+    elif name in config.constants:
+        data["constants"] = config.constants | {name: value}
+    else:
+        known = ", ".join(["places", *config.constants])
+        raise ConfigError(f"{name} is not something that can be changed here; choose from {known}")
+    try:
+        return Config.model_validate(data)
+    except ValidationError as problems:
+        raise ConfigError("\n".join(map(_describe, problems.errors()))) from None
+
+
 def _describe(problem: ErrorDetails) -> str:
     where = ""
     for part in problem["loc"]:

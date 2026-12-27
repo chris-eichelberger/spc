@@ -9,12 +9,11 @@ provably correct first, then build the part that was never demonstrated: many lo
 ## Where things stand (2026-12-26)
 
 Phases 0 to 2 are done. In Phase 3 every program runs and is checked against theory, and the fixed-size window has
-been replaced by a fixed volume. **Next, in order:**
+been replaced by a fixed volume. `spc sweep` repeats runs and averages them. **Next, in order:**
 
-1. `spc sweep`: repeat a run over many seeds, and over a range of one setting, with confidence bands.
-2. `spc plot`: plot a run or a sweep (this adds `matplotlib`).
-3. A short note for each program on old versus corrected results.
-4. Delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
+1. `spc plot`: plot a run or a sweep (this adds `matplotlib`).
+2. A short note for each program on old versus corrected results.
+3. Delete the 2009 emulation: `tests/java2009.py`, `tests/data/`, and the tests that use them.
 
 Then Phase 4, conservation of mass and energy. One thing to weigh first: whether the language should have
 a direct way to write an enzyme that stays bound (Phase 7), since real kinetics depends on it.
@@ -171,7 +170,9 @@ src/spc/
   config.py      JSON loading and validation
   observe.py     measurements taken during a run
   runner.py      runs a configuration and saves the results
-  cli.py         spc run   (sweep and plot in Phase 3)
+  bands.py       averages, and how far to trust them
+  sweep.py       repeats a run over many seeds and values
+  cli.py         spc run and spc sweep   (plot in Phase 3)
 programs/        ported experiments (.json + .spc)
 tests/
 ```
@@ -237,7 +238,11 @@ run at every checkpoint from tick 5 to 1000. One more quirk turned up: asking fo
 answer 3, which `RECON` then used as F(3), a hidden shortcut to F(4) that gave the old runs most of theirs.
 
 ### Phase 3: Bring back the experiments
-All the programs now run. Still to do: replicated runs with confidence bands, and plots.
+All the programs now run. Still to do: plots, and notes on old versus corrected results.
+
+**Sweeps (done):** `spc sweep` repeats a run with many seeds and over values of one setting, giving averages with 95%
+ranges ([docs/sweeps.md](docs/sweeps.md)). In tests, those ranges hold a known true average 95% of the time, for 3, 5
+and 20 runs. For NAND with 8 amounts of cofactor, all 8 ranges held the number of reactions that theory predicts.
 
 **Fibonacci (done):** redesigned so that every query ends as exactly one answer. A split leaves a sum that
 waits for two answers, so each answer has exactly one use and none can be stranded. 100 copies of query(5)

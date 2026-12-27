@@ -157,10 +157,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
 
     The folder also gets the configuration and enzymes, so the run can be repeated from it.
     """
-    config = simulation.config.model_copy(update={"enzymes": "enzymes.spc"})
-    (folder / "enzymes.spc").write_text(simulation.source, encoding="utf-8")
-    _write_json(folder / "config.json", config.model_dump(exclude_none=True))
-
+    save_inputs(folder, simulation.config, simulation.source)
     first: Row = {}
     last: Row = {}
     stopped = FINISHED
@@ -180,7 +177,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
         "stopped": stopped,
         "ticks": simulation.tick,
         "seconds": round(time.perf_counter() - start, 3),
-        "seed": config.seed,
+        "seed": simulation.config.seed,
         "particles": simulation.store.total,
         "reactions": {name: simulation.reactions[name] for name in simulation.rules},
         "searches_cut_short": dict(simulation.compartment.cut_short),
@@ -191,9 +188,15 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
         "spc_version": __version__,
         "python_version": platform.python_version(),
     }
-    _write_json(folder / "summary.json", summary)
+    write_json(folder / "summary.json", summary)
     return summary
 
 
-def _write_json(path: Path, data: Mapping[str, object]) -> None:
+def save_inputs(folder: Path, config: Config, source: str) -> None:
+    config = config.model_copy(update={"enzymes": "enzymes.spc"})
+    (folder / "enzymes.spc").write_text(source, encoding="utf-8")
+    write_json(folder / "config.json", config.model_dump(exclude_none=True))
+
+
+def write_json(path: Path, data: Mapping[str, object]) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
