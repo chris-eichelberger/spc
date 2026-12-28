@@ -13,7 +13,7 @@ been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and
 [docs/results-since-2009.md](docs/results-since-2009.md) compares old and corrected results.
 
 Phase 4 is done too. An enzyme can stay bound to its substrate. A run can be made to conserve mass, a fixed amount per element, and
-energy, as tension in springs that reactions spend and light rewinds. NAND, Fibonacci, TSP and predation conserve mass,
+energy, as tension in springs that reactions spend and light rewinds. NAND, Fibonacci, TSP, predation and the BZ reaction conserve mass,
 and predation conserves energy and gives Lotka-Volterra cycles. The [recommendation](#phase-4-conservation-of-mass-and-energy-done)
 says when to use each.
 
@@ -269,12 +269,12 @@ so a much longer run could still lose the wolves by chance. (Phase 4 has since r
 - *Hunting sets the risk.* The 2009 chance of 25% leaves few sheep after the first crash. In 12 of 12 trials it killed
   one or both within 300 ticks. The run uses 10%, with 300 grass and 600 `grass_grows`.
 
-**Oscillator (done):** 100 oscillators, each with its own clock. In a single place they all step together, and their
-average follows a cosine. In 100 places each steps in about 48% of ticks, so they drift apart and the
-average fades, though no single one does. If the chance of a step is p, theory gives (1 - p + p e^(-iw))^t, and
-p itself follows from the number of places, so nothing is fitted. After 1,500 ticks the average swing is
-0.929 of what it was; theory says 0.928. Whole-number rounding slows small swings, so the run starts at
-1,000,000 rather than the thousands of 2009.
+**Oscillator (done, since replaced):** the 2009 version, made harmonic, matched theory, but each particle worked out its own swing, so it
+wasn't chemistry. `programs/bz.json` replaces it with the Belousov-Zhabotinsky reaction, which was the original aim. Its
+rhythm comes from particles reacting, it recovers from any start, and it stops when its fuel runs out.
+[docs/results-since-2009.md](docs/results-since-2009.md#oscillator) has the measurements, and why a calculation from averages is 11% off.
+- *Next for it:* waves in an unstirred sheet of hexagons, which need settings where the mixture rests until something sets it off.
+- *A second oscillator worth trying:* KaiABC, a daily clock of [three proteins and ATP](https://pubmed.ncbi.nlm.nih.gov/17916691/), with energy springs as the ATP.
 
 **Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one
 window with a fixed number of particles, as in 2009. Adding enzyme pushed substrate out of the window, so more

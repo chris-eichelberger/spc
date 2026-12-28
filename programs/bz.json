@@ -1,0 +1,26 @@
+{
+  "enzymes": "bz.spc",
+  "seed": 1,
+  "ticks": 2000,
+  "places": 200,
+  "conserve_mass": true,
+  "constants": { "bromate": 1000, "pumps": 4 },
+  "infuse": [
+    { "copies": 1, "particles": ["start()"] },
+    { "copies": 120, "particles": ["brake()"] },
+    { "copies": 60, "particles": ["burst()"] },
+    { "copies": 20, "particles": ["limit()"] },
+    { "copies": 10, "particles": ["reset()"] },
+    { "copies": "$pumps", "particles": ["pump()"] },
+    { "copies": 800, "particles": ["cerium(3)"] },
+    { "copies": "$bromate", "particles": ["bromate()"] },
+    { "copies": 1000, "particles": ["bromomalonate()"] },
+    { "copies": 40, "particles": ["bromide()", "bromous_acid()"] }
+  ],
+  "observe": [
+    { "name": "bromous acid", "count": "bromous_acid()" },
+    { "name": "cerium(4)", "count": "cerium(4)" },
+    { "name": "bromide", "count": "bromide()" },
+    { "name": "bromate", "count": "bromate()" }
+  ]
+}

@@ -1,7 +1,6 @@
 """The example programs, checked against plain Python."""
 
 import itertools
-import math
 import random
 import re
 from collections import Counter
@@ -64,9 +63,9 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
         counts[path.stem] = len(rules)
         assert parse_program(format_program(rules)) == rules
     assert counts == {
-        "cell": 1, "channel": 2,
+        "bz": 6, "cell": 1, "channel": 2,
         "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
-        "nand_cofactor": 1, "oscillator": 1, "predation": 4, "tsp": 3,
+        "nand_cofactor": 1, "predation": 4, "tsp": 3,
         "two_cells": 2,
     }  # fmt: skip
 
@@ -233,23 +232,15 @@ def test_a_kill_can_leave_only_remains() -> None:
     assert found[1] == ["soil(energy(0))", "wolf(energy(1))"]
 
 
-def test_oscillator_is_harmonic() -> None:
-    """Constant amplitude, the right period, and the shape of a cosine."""
-    rules = load("oscillator")
-    amplitude, w = 5000, 0.02
-    state = [0, amplitude, 0]
-    positions = []
-    for _ in range(3000):
-        _, [after] = react(rules, "step()", f"oscillator({', '.join(map(str, state))})")
-        state = numbers(after)
-        positions.append(state[1])
-    for t, x in enumerate(positions[:314], start=1):
-        assert x == pytest.approx(amplitude * math.cos(w * t), abs=0.03 * amplitude)
-    for start in range(0, 2700, 300):
-        assert max(map(abs, positions[start : start + 315])) == pytest.approx(amplitude, rel=0.01)
-    crossings = [t for t, (a, b) in enumerate(itertools.pairwise(positions)) if (a < 0) != (b < 0)]
-    period = 2 * (crossings[-1] - crossings[0]) / (len(crossings) - 1)
-    assert period == pytest.approx(2 * math.pi / w, rel=0.01)
+def test_bz_uses_two_kinds_of_cerium_in_turn() -> None:
+    rules = load("bz")
+    acid, spent = "bromous_acid()", "bromomalonate()"
+    burst = react(rules, "burst()", "bromate()", acid, "cerium(3)", "cerium(4)")
+    assert burst == (sorted(["bromate()", acid, "cerium(3)"]), [acid, acid, "cerium(4)"])
+    assert attempt(rules, "burst()", "bromate()", acid, "cerium(4)") is None
+    reset = react(rules, "reset()", spent, "cerium(3)", "cerium(4)")
+    assert reset == ([spent, "cerium(4)"], ["bromide()", "cerium(3)"])
+    assert attempt(rules, "limit()", acid) is None  # it takes two
 
 
 # --- the language guide -------------------------------------------------------------------------

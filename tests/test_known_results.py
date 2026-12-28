@@ -1,6 +1,5 @@
 """Whole runs against theory."""
 
-import cmath
 import itertools
 import math
 import random
@@ -245,33 +244,112 @@ def test_light_is_absorbed_as_predicted(light: int, springs: int) -> None:
     )
 
 
-def oscillators(places: int, ticks: int, seed: int) -> list[complex]:
-    """Average displacement and velocity at every tick, as a share of the first displacement."""
-    rows = counts(simulate("oscillator", places=places, ticks=ticks, seed=seed))
-    start = rows[0]["total displacement"]
-    return [complex(r["total displacement"], r["total velocity"]) / start for r in rows]
+# --- the Belousov-Zhabotinsky reaction
 
 
-def test_oscillators_that_step_together_follow_a_cosine() -> None:
-    """In a single place, each of them steps in every tick."""
-    for t, average in enumerate(oscillators(1, 400, 1)):
-        assert average.real == pytest.approx(math.cos(0.02 * t), abs=0.015)
+def bz(job: tuple[int, int, dict[str, int], str]) -> list[dict[str, int]]:
+    """A run whose cerium starts as either kind."""
+    seed, ticks, constants, cerium = job
+    config = simulate("bz").config
+    infuse = [
+        item.model_copy(update={"particles": [cerium]}) if item.particles == ["cerium(3)"] else item
+        for item in config.infuse
+    ]
+    constants = config.constants | constants
+    return counts(simulate("bz", seed=seed, ticks=ticks, constants=constants, infuse=infuse))
 
 
-def test_oscillators_that_drift_apart_fade_as_predicted() -> None:
-    """If each steps with chance p in a tick, their average is (1 - p + p * exp(-iw)) ** ticks."""
-    ticks = 1000
+def bursts(cerium: Sequence[float]) -> list[int]:
+    """When each burst began, from the cerium(4) in each place on average."""
+    found, bursting = [], cerium[0] > 1
+    for t, n in enumerate(cerium):
+        if not bursting and n > 2:
+            found.append(t)
+        bursting = n > 2 or (bursting and n > 1)
+    return found
+
+
+def expected_cerium(ticks: int) -> list[float]:
+    """Cerium(4) in each place, worked out from the rules with nothing fitted.
+
+    Enzymes act one after another through the tick, so those that act later find less. What they
+    make waits for the next tick. It treats the numbers of each particle in a place as independent,
+    which they stop being once some have reacted. That makes the time between bursts up to 11% too
+    long at these speeds, 4% at half of them and 2% at a quarter.
+    """
+    acid, bromide, bromate, spent, three, four = 0.2, 0.2, 5.0, 5.0, 4.0, 0.0
+    parts = 5  # of a tick
+    start, brake, burst, limit, reset, pump = (n / 200 / parts for n in (1, 120, 60, 20, 10, 4))
+
+    def some(n: float) -> float:
+        return 1 - math.exp(-n)
+
+    rows = []
+    for _ in range(ticks):
+        made = [0.0] * 6
+        for _ in range(parts):
+            a = start * some(bromate) * some(bromide)
+            b = brake * some(acid) * some(bromide)
+            c = burst * some(bromate) * some(acid) * some(three)
+            d = limit * (some(acid) - acid * math.exp(-acid))  # it takes two
+            e = reset * some(four) * some(spent)
+            f = pump * some(spent)
+            acid, bromide, bromate = acid - b - c - 2 * d, bromide - a - b, bromate - a - c
+            spent, three, four = spent - e - f, three - c, four - e
+            new = (a + 2 * c, e, d + f, a + 2 * b + d, e, c)
+            made = [m + n for m, n in zip(made, new, strict=True)]
+        acid, bromide, bromate = acid + made[0], bromide + made[1], bromate + made[2]
+        spent, three, four = spent + made[3], three + made[4], four + made[5]
+        rows.append(four)
+    return rows
+
+
+def test_bz_keeps_time_and_recovers_from_any_start() -> None:
+    jobs: list[tuple[int, int, dict[str, int], str]] = [
+        (s, 2600, {}, "cerium(3)") for s in range(8)
+    ]
+    jobs += [(s, 2600, {}, "cerium(4)") for s in range(8, 12)]
     with ProcessPoolExecutor(WORKERS) as pool:
-        runs = list(pool.map(partial(oscillators, 100, ticks), range(8)))
-    p = expected_speed(100, 100, places=100) / 100
-    for t in range(0, ticks + 1, 50):
-        predicted = (1 - p + p * cmath.exp(-0.02j)) ** t
-        assert statistics.mean(abs(run[t]) for run in runs) == pytest.approx(
-            abs(predicted), abs=0.012
-        )
-        assert statistics.mean(run[t].real for run in runs) == pytest.approx(
-            predicted.real, abs=0.03
-        )
+        runs = list(pool.map(bz, jobs))
+    cerium = [[row["cerium(4)"] / 200 for row in run] for run in runs]
+    gaps = [b - a for run in cerium for a, b in itertools.pairwise(bursts(run))]
+    derived = bursts(expected_cerium(3000))
+    assert 0.85 < statistics.mean(gaps) / (derived[-1] - derived[-2]) < 1
+    assert statistics.stdev(gaps) < 0.12 * statistics.mean(gaps)
+    for run in cerium:
+        later = run[1000:]
+        assert max(later) == pytest.approx(3.5, abs=0.3)  # of 4, wherever it began
+        assert min(later) < 0.15
+
+
+def test_bz_bursts_happen_in_the_order_of_the_real_reaction() -> None:
+    """Bromous acid peaks first, then cerium(4), then bromide."""
+    rows = bz((1, 2000, {}, "cerium(3)"))
+    for start in bursts([row["cerium(4)"] / 200 for row in rows])[1:4]:
+        near = range(start - 60, start + 250)
+        peaks = [
+            max(near, key=lambda t: rows[t][name])
+            for name in ("bromous acid", "cerium(4)", "bromide")
+        ]
+        assert peaks == sorted(peaks)
+        assert peaks[2] - peaks[0] > 50
+
+
+def test_bz_needs_the_right_supply() -> None:
+    """Too much bromate holds it in one state. In a closed beaker, more of it lasts for longer."""
+    jobs = [
+        (1, 1200, {"pumps": 16}, "cerium(3)"),
+        (1, 2000, {"pumps": 0, "bromate": 1000}, "cerium(3)"),
+        (1, 3500, {"pumps": 0, "bromate": 4000}, "cerium(3)"),
+    ]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        flooded, small, large = pool.map(bz, jobs)
+    assert min(row["cerium(4)"] for row in flooded[600:]) > 700  # of 800
+    ends = [bursts([row["cerium(4)"] / 200 for row in run]) for run in (small, large)]
+    assert len(ends[0]) < len(ends[1])
+    for run in (small, large):
+        assert run[-1]["bromate"] < 40
+        assert max(row["cerium(4)"] for row in run[-300:]) < 40
 
 
 # --- reaction rates, which should behave as real ones do

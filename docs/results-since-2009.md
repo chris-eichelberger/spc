@@ -14,7 +14,7 @@ changed in the language and the simulator.
 | [Fibonacci](#fibonacci) | **No.** It never settled on its answer |
 | [Travelling salesman](#travelling-salesman) | **Mostly.** It found the shortest path; some leftovers were never there |
 | [Predation](#predation) | **No.** Both species died out, though the counts say 7 of each survived |
-| [Oscillator](#oscillator) | **No result to compare.** Its force wasn't harmonic |
+| [Oscillator](#oscillator) | **No result to compare.** It wasn't chemistry, and is now replaced by a real reaction |
 
 ## Particles that were not there
 
@@ -182,18 +182,32 @@ uv run spc plot runs/predation-001 --show sheep --show wolves
 
 ## Oscillator
 
-**2009:** no saved run was found. The force grew with the square of the displacement, so the time for one swing would
-depend on its size, which a harmonic oscillator's doesn't.
+**2009:** no saved run was found. It was meant to swing like the Belousov-Zhabotinsky (BZ) reaction, but the swing was
+arithmetic inside each particle, which held its own time, position and velocity. The particles never affected each other. The force
+also grew with the square of the displacement, so it wasn't harmonic either.
 
-**Now:** the force is proportional to the displacement. A hundred oscillators each keep their own time, stepping in about
-48% of ticks (predicted 0.4784, measured 0.4782). They drift apart, so their average fades though none of them does.
-After 1,500 ticks the average swing is 0.931 of its first size; theory says 0.928.
+**Now:** `programs/bz.json` has the steps of the accepted explanation of the BZ reaction, and the rhythm comes from
+particles reacting with each other. Bromous acid makes more of itself in a burst, which changes the colour of the cerium. The cerium
+then slowly releases bromide, which ends the burst and holds back the next until it is used up.
+- *It keeps time.* With 200 places, a burst comes every 413 ticks (standard error 4), give or take 26.
+- *It recovers.* Whatever the mixture starts as, the bursts settle to the same usual size. Single bursts vary
+  by chance, some reaching little more than half of the cerium.
+- *It needs the right supply.* With 16 pumps instead of 4 it sticks in one state. With 1 the bursts fade.
+- *A closed beaker runs down.* Without pumps it stops once the bromate is gone: after 1, 2 or 4 bursts with 5, 20 or 40 bromate per place.
 
-**Verdict:** nothing to cite from the program. The mathematics written beside it, that such counts are binomial and
-peak at p·t, is right, and the new runs agree.
+**Against theory:** a separate simulation of the same rules, sharing no code with the engine, gives 411 (standard error 2). A calculation from
+averages gives 455. It treats the particles in a place as independent, which they aren't once some have reacted in that tick. That
+should matter less when reactions are slower, and it does: it is 11% too long at this speed, 4% at half of it and 2% at a quarter.
+
+**Verdict:** nothing to cite from the 2009 program. The mathematics written beside it, that such counts are binomial and
+peak at p·t, is right. A corrected harmonic version agreed with it, and is last in commit `3b479e2`.
+
+**Left out:** the carbon chemistry; that each burst step really changes two cerium, not one; and how much bromide each reset
+gives, which varies in reality. The real reaction also makes rings and spirals when it isn't stirred. That hasn't been tried properly.
 
 ```bash
-uv run spc sweep programs/oscillator.json --plot
+uv run spc sweep programs/bz.json --plot
+uv run spc run programs/bz.json --set pumps=0 --set bromate=4000 --ticks 4000
 ```
 
 ## How far to trust the 2009 numbers
