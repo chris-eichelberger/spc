@@ -120,6 +120,45 @@ diffusion, and nothing is gained or lost. A bound enzyme moves as slowly as its 
 `programs/two_cells.json` is a small example. Reactions among scarce particles are slower than when well mixed, because
 the particles must first find each other.
 
+### How big a place should be
+
+A place is where particles can meet, so its size is part of the model. Two rules keep it from deciding the result:
+
+1. **Not too big.** Nothing inside a place has a position, so a place must be narrower than whatever you want to see, such as a gradient or the front of
+   a wave. It should also hold only a few of each scarce particle. An enzyme takes one at a time, so in a crowded place the rest wait.
+2. **Not too small, if reactions nearly always succeed.** Two particles that part are likely to meet again soon, and smaller places make that more
+   common. If a reaction succeeds with a small chance at each meeting, this hardly matters.
+
+*How small a chance is enough?* Two particles need, on average, `places x (1 / chance + repeats)` ticks to react. Without `repeats` there is
+no effect of movement. If only one of the two moves, at the speeds given:
+
+| Layout | `moves_per_1000` | Places | `repeats` |
+|---|---:|---:|---:|
+| `hexagons` | 160 | 36 | 0.41 |
+| | | 144 | 0.70 |
+| | | 576 | 1.08 |
+| | | 2,304 | 1.48 |
+| `layers` | 80 | 64 to 1,728 | about 0.3 |
+
+So with a chance of 1 in 10, movement slows a reaction by 4% to 15% on these sheets, and by 3% in layers. With a chance of 1, it slows it by 41% to 148%.
+On a sheet the effect keeps growing as places shrink. In layers it settles.
+
+*To check a program,* make places m times narrower and see whether the results hold. To describe the same thing:
+
+| | `line` | `hexagons` | `layers` |
+|---|---|---|---|
+| Places, for the same `copies` | x m | x m² | x m³ |
+| Ticks, with the same `moves_per_1000` | x m² | x m² | x m² |
+| Chance that two particles react when they meet | / m | the same | x m |
+| Chance that one particle changes by itself | / m² | / m² | / m² |
+
+- In layers the chance grows as places shrink, and can't pass 1. So a reaction has a smallest possible place, as real molecules have a size.
+- To cancel the effect of repeat meetings as well, choose the new chance so that `1 / chance + repeats` is what it would be with the old `repeats`.
+- This is for enzymes that mostly wait for something to arrive. Busy ones are limited by their number, and the table then makes them faster. Use
+  [`hold`](language.md#holding-on) to give an enzyme a top speed of its own.
+
+`spikes/place_size.py` derives these numbers and compares them with the engine.
+
 ### Membranes
 
 A membrane is the boundary around a region. It says what can cross:

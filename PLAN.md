@@ -17,10 +17,12 @@ energy, as tension in springs that reactions spend and light rewinds. NAND, Fibo
 and predation conserves energy and gives Lotka-Volterra cycles. The [recommendation](#phase-4-conservation-of-mass-and-energy-done)
 says when to use each.
 
-**Next:** Phase 5, space, is under way. Places can keep their contents, on a line, in hexagons or in stacked layers, and particles diffuse between
-them as theory predicts. Membranes let only some of them through. Channels in them can be opened and closed by reactions. Its programs, two cells and NAND
-against NOR, behave as derived. TSP still finds its answer
-with its enzymes split across regions, but takes about 20 times as long. What is left of Phase 5 is how big a place should be.
+Phase 5, space, is done. Places can keep their contents, on a line, in hexagons or in stacked layers, and particles diffuse between
+them as theory predicts. Membranes let only some of them through, and channels in them can be opened and closed by reactions. Two
+cells, and NAND against NOR, behave as derived. TSP still finds its answer with its enzymes split across regions, but takes about 20
+times as long. There is [guidance](docs/configuration.md#how-big-a-place-should-be) on how big a place should be.
+
+**Next:** Phase 6, scale. It starts with profiling, and takes up Phase 5's open question about storage.
 
 ## 1. What the project was
 
@@ -525,7 +527,7 @@ the scarcest item in each place, with as much paid as light absorbed. Averages o
 **Done when** there is a written recommendation backed by those rewrites, and either a per-program
 conservation setting that is checked on every reaction, or a documented reason not to have one.
 
-### Phase 5: Space (the missing half of the original idea)
+### Phase 5: Space (the missing half of the original idea) (done)
 The original aim: each location reacts by its own local concentrations, those spread by diffusion, and a global
 result emerges with no global memory or control. Places already react locally, but they forget. Every particle is
 scattered anywhere in each tick, so no concentration can build up and position carries no information.
@@ -689,8 +691,22 @@ radius:
   within 2 points in 100, while 3D arrangements react faster than 2D ones, as in the table before this one.
 
 **To settle on the way**
-- *How big is a place?* Everything in one can meet within a tick, so it must hold only a few particles of each
-  reacting kind. Results should not change much when places are made smaller and movement is adjusted to match.
+- *How big is a place? (settled)* Narrower than what you want to see, with only a few of each scarce particle, and with reactions that
+  succeed rarely enough per meeting ([guidance](docs/configuration.md#how-big-a-place-should-be), [`spikes/place_size.py`](spikes/place_size.py)).
+  - *Results do change when places shrink,* if a reaction always succeeds: particles that part soon meet again. One enzyme on a sheet, with a chance
+    of 1 in 2, took 86 ticks to catch a particle, and 107 with places four times narrower. Derived: 87 and 111.
+  - *That can be corrected.* Raising the chance to 0.756, as derived, brought it back to 89.
+  - *`two_cells` has places about as wide as they can be.* The A left on the side that uses it up, out of 100, at the same physical size:
+
+    | Places | 10 | 20 (as in the program) | 40 | 100 | 200 |
+    |---|---:|---:|---:|---:|---:|
+    | Derived | 1.44 | 2.27 | 2.40 | 2.36 | 2.31 |
+    | Measured (standard error 0.04 to 0.06) | 1.56 | 2.35 | 2.37 | 2.48 | |
+
+    The total is steady from 20 places up, but at 20 nearly all of that A is in the one place at the border, so its gradient can't be seen.
+    The engine is often a few percent above the derivation, which I still can't explain.
+  - *Not checked:* the other programs in space. Steps that need three or four particles at once, as in the BZ waves, change much more with
+    place size, so their settings hold only for the size they use.
 - *What does it cost programs? (partly answered)* Splitting TSP's three steps across regions costs time to cross between them, which grows as the
   square of the distance. Reactions of three scarce particles, as in Fibonacci, haven't been tried in space and may be far slower.
 - *Storage:* contents are now held per place, so many small stores replace one large one. Check whether exact

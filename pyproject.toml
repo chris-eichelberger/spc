@@ -29,6 +29,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["spikes"]  # some tests use derivations kept there
 addopts = "--strict-markers --strict-config"
 
 [tool.ruff]
@@ -60,6 +61,6 @@ ignore = ["N818"]  # Failed and LimitReached are expected outcomes, not errors
 [tool.mypy]
 strict = true
 files = ["src", "tests", "spikes"]
-mypy_path = "src"
+mypy_path = "src:spikes"
 plugins = ["pydantic.mypy"]
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
