@@ -19,8 +19,8 @@ says when to use each.
 
 **Next:** Phase 5, space, is under way. Places can keep their contents, on a line, in hexagons or in stacked layers, and particles diffuse between
 them as theory predicts. Membranes let only some of them through. Channels in them can be opened and closed by reactions. Its programs, two cells and NAND
-against NOR, behave as derived. What is left of Phase 5 is how big
-a place should be, and Fibonacci or TSP with its enzymes split across regions.
+against NOR, behave as derived. TSP still finds its answer
+with its enzymes split across regions, but takes about 20 times as long. What is left of Phase 5 is how big a place should be.
 
 ## 1. What the project was
 
@@ -574,6 +574,8 @@ each connection the same chance in both directions makes the resting state unifo
   enzymes are placed at random, as in the program itself, it is about 12% more, probably because some places get fewer.
 - *NAND and NOR hold their own ground* (`programs/nand_nor.json`). Wires spread exactly as diffusion says, and each side settles where
   reactions balance movement, as derived ([measurements](docs/results-since-2009.md#nand-against-nor)). If the enzymes wander too, it is a draw.
+- *TSP works with its enzymes split across regions* (`programs/tsp_split.json`). It always finds the shortest trip, but takes 1,174 ticks instead of 56.
+  Movement alone accounts for 922, as derived ([measurements](docs/results-since-2009.md#enzymes-in-separate-regions)).
 - *Slow movement slows reactions.* With 400 places, where A is used up on meeting B and later comes back, reactions per tick were:
 
 | Spreading speed | Hexagons | Layers |
@@ -689,8 +691,8 @@ radius:
 **To settle on the way**
 - *How big is a place?* Everything in one can meet within a tick, so it must hold only a few particles of each
   reacting kind. Results should not change much when places are made smaller and movement is adjusted to match.
-- *What does it cost programs?* Reactions of three scarce particles are already slow when well mixed. With slow
-  movement they may be far slower, which could favour programs that build up results in stages.
+- *What does it cost programs? (partly answered)* Splitting TSP's three steps across regions costs time to cross between them, which grows as the
+  square of the distance. Reactions of three scarce particles, as in Fibonacci, haven't been tried in space and may be far slower.
 - *Storage:* contents are now held per place, so many small stores replace one large one. Check whether exact
   counts are still the right form, and what the capped sample of Phase 6 should then cap.
 

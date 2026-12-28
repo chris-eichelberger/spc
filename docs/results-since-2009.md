@@ -194,6 +194,34 @@ lengths, 1,458 and 2,013, answer different questions and shouldn't be compared.
 uv run spc sweep programs/tsp.json --runs 60 --plot
 ```
 
+### Enzymes in separate regions
+
+`programs/tsp_split.json` gives each job its own region on a sheet of 12 by 5 hexagons: paths are built on the left, closed in the middle, and compared
+on the right. The rules and contents are the same, and paths, tours, distances and spares move freely.
+- *It still finds the answer.* In all 40 runs, only shortest trips were left. On average 41.5 were (standard error 1.2). Every order of cities is
+  equally likely and 10 of the 120 are shortest, so 41.7 of the 500 were expected.
+- *It takes about 20 times as long.* Nearly all of that is waiting for the last long tours to wander into the region that compares them.
+
+Ticks until only shortest trips were left, with standard errors:
+
+| Enzymes | Spares, and of each distance | Measured | Derived |
+|---|---|---:|---:|
+| Everywhere on the sheet | 2,000 and 50 | 56 (2) | |
+| Split | 2,000 and 50 | 1,174 (31) | 1,129 |
+| Split, more materials | 6,000 and 150 | 1,072 (42) | 1,031 |
+| Split, if every enzyme worked at once | | | 922 |
+
+So movement alone takes 922 ticks. Meeting partners, and waiting for materials to drift to where they are used, add the rest. The derivation uses
+average amounts, while a real place sometimes runs out, which may be why the engine is slightly slower in both cases.
+
+**What it means:** each region needs to know only about its neighbours, which is what running regions in parallel requires. The price is
+the time to cross them. For diffusion, that grows as the square of the distance, so regions should be small, or hold every enzyme.
+
+```bash
+uv run spc sweep programs/tsp_split.json --plot
+uv run python spikes/tsp_split.py
+```
+
 ## Predation
 
 **2009:** the saved 20,000-tick run ends with 200 grass, 7 sheep and 7 wolves, unchanged from tick 1832. It looks like a steady
