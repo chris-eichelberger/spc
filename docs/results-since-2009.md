@@ -13,6 +13,7 @@ submitted or reviewed, so treat its claims as working notes, not as established 
 | [NAND](#nand) | **Yes.** It settles at 0.618 ones |
 | [NAND chain](#nand-chain) | **Partly.** The stages run in order, but not by the original equations |
 | [NAND with a cofactor](#nand-with-a-cofactor) | **Partly.** More cofactor speeds it up, but too much never slows it |
+| [NAND against NOR](#nand-against-nor) | **No result to compare.** It was only an idea, and now works as derived |
 | [Reaction rates](#reaction-rates) | **No.** Don't cite the figure or its constants |
 | [Fibonacci](#fibonacci) | **No.** It never settled on its answer |
 | [Travelling salesman](#travelling-salesman) | **Mostly.** It found the shortest path; some leftovers were never there |
@@ -89,6 +90,42 @@ about 3% low. The original rates can't be traced to any archived version of the 
 
 ```bash
 uv run spc sweep programs/nand_cofactor.json --ticks 60 --vary cofactor=0,100,250,500,1000,2000,4000,8000 --plot
+```
+
+## NAND against NOR
+
+**2009:** an idea in the original documentation, with no results: a cell of 100 compartments, all empty except two, one with NAND and one
+with NOR. It was meant to show diffusion, and each function transforming what the other made.
+
+**Now:** `programs/nand_nor.json` does this on a sheet of 10 by 10 hexagons. Each of the two places starts with 2,000 wires, half of them ones, and
+20 enzymes that stay there.
+- *The wires spread as if there were no enzymes.* A reaction replaces a wire where it was, so only movement changes how many there are.
+- *Neither wins.* Each keeps its own surroundings near the value it settles at alone, 0.618 or 0.382, with a slope between them.
+  With fewer enzymes, movement mixes the wires faster than they react, and the two sides grow alike.
+
+Share of ones once settled, averaged over 80 runs with 20 enzymes and 40 runs with the others. Standard errors are 0.0025 or less:
+
+| Enzymes of each kind | NAND's place | Derived | NAND's half | Derived | NOR's half | Derived | NOR's place | Derived |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.526 | 0.525 | 0.509 | 0.508 | 0.492 | 0.492 | 0.476 | 0.475 |
+| 3 | 0.558 | 0.557 | 0.520 | 0.519 | 0.480 | 0.481 | 0.445 | 0.443 |
+| 8 | 0.595 | 0.593 | 0.533 | 0.531 | 0.468 | 0.469 | 0.406 | 0.407 |
+| 20 | 0.618 | 0.619 | 0.539 | 0.540 | 0.459 | 0.460 | 0.381 | 0.381 |
+
+- *If the enzymes wander too, it ends in a draw.* The two halves are 0.538 and 0.462 after 20 ticks, and 0.498 and 0.500 after 500. When x is the share
+  of ones, each NAND reaction adds 1 - x - x² ones on average and each NOR adds (1 - x)² - x. Together that is 2 - 4x, which is 0 at one half.
+- *Well mixed, their numbers decide.* The balance moves smoothly between the two values:
+
+| NAND, as a share of the enzymes | 0% | 10% | 25% | 50% | 75% | 90% | 100% |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ones | 0.382 | 0.404 | 0.438 | 0.500 | 0.561 | 0.596 | 0.617 |
+| Derived | 0.382 | 0.404 | 0.438 | 0.500 | 0.562 | 0.596 | 0.618 |
+
+**Verdict:** the idea was sound. The derivation treats the wires in one place as independent of each other, which is close enough here.
+
+```bash
+uv run spc sweep programs/nand_nor.json --plot
+uv run spc sweep programs/nand_nor.json --set enzyme_drift=100 --plot
 ```
 
 ## Reaction rates

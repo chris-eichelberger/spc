@@ -1,0 +1,31 @@
+{
+  "enzymes": "nand_nor.spc",
+  "seed": 1,
+  "ticks": 500,
+  "places": 100,
+  "conserve_mass": true,
+  "space": {
+    "layout": "hexagons",
+    "width": 10,
+    "moves_per_1000": { "others": "$drift", "nand": "$enzyme_drift", "nor": "$enzyme_drift" },
+    "regions": {
+      "nand_place": { "x": [1, 1], "y": [4, 4] },
+      "nor_place": { "x": [8, 8], "y": [5, 5] },
+      "left": { "x": [0, 4] },
+      "right": { "x": [5, 9] }
+    }
+  },
+  "constants": { "drift": 100, "enzyme_drift": 0, "enzymes": 20 },
+  "infuse": [
+    { "copies": 1000, "particles": ["wire(0)", "wire(1)"], "region": "nand_place" },
+    { "copies": 1000, "particles": ["wire(0)", "wire(1)"], "region": "nor_place" },
+    { "copies": "$enzymes", "particles": ["nand()"], "region": "nand_place" },
+    { "copies": "$enzymes", "particles": ["nor()"], "region": "nor_place" }
+  ],
+  "observe": [
+    { "name": "ones on NAND's side", "count": "wire(1)", "region": "left" },
+    { "name": "zeros on NAND's side", "count": "wire(0)", "region": "left" },
+    { "name": "ones on NOR's side", "count": "wire(1)", "region": "right" },
+    { "name": "zeros on NOR's side", "count": "wire(0)", "region": "right" }
+  ]
+}

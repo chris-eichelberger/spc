@@ -18,7 +18,9 @@ and predation conserves energy and gives Lotka-Volterra cycles. The [recommendat
 says when to use each.
 
 **Next:** Phase 5, space, is under way. Places can keep their contents, on a line, in hexagons or in stacked layers, and particles diffuse between
-them as theory predicts. Membranes let only some of them through. Channels in them can be opened and closed by reactions. The programs of Phase 5's step 4 come next.
+them as theory predicts. Membranes let only some of them through. Channels in them can be opened and closed by reactions. Its programs, two cells and NAND
+against NOR, behave as derived. What is left of Phase 5 is how big
+a place should be, and Fibonacci or TSP with its enzymes split across regions.
 
 ## 1. What the project was
 
@@ -545,7 +547,7 @@ mass (finding 5). If each particle moves independently, more leave the fuller si
 there. The average flow is the same as diffusion down a gradient, and nothing is created or lost. Giving
 each connection the same chance in both directions makes the resting state uniform, whatever the layout.
 
-**Steps** (1 to 3 are done)
+**Steps** (all done)
 1. Places that persist, with connections laid out as a line, a sheet, stacked layers, or all to all. All to all must reproduce
    today's results, so every current program and test carries over.
 2. Movement per species, then membranes, then channels.
@@ -570,6 +572,8 @@ each connection the same chance in both directions makes the resting state unifo
 - *Two cells stay different* (`programs/two_cells.json`). With 20 enzymes in every place, 2.27 of 100 A should be on the side that uses
   it up, and 2.37 were (standard error 0.03). That is 4% more than derived, which I can't yet explain. When the
   enzymes are placed at random, as in the program itself, it is about 12% more, probably because some places get fewer.
+- *NAND and NOR hold their own ground* (`programs/nand_nor.json`). Wires spread exactly as diffusion says, and each side settles where
+  reactions balance movement, as derived ([measurements](docs/results-since-2009.md#nand-against-nor)). If the enzymes wander too, it is a draw.
 - *Slow movement slows reactions.* With 400 places, where A is used up on meeting B and later comes back, reactions per tick were:
 
 | Spreading speed | Hexagons | Layers |

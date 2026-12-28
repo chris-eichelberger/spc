@@ -65,7 +65,7 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
     assert counts == {
         "bz": 6, "bz_waves": 6, "cell": 1, "channel": 2,
         "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
-        "nand_cofactor": 1, "predation": 4, "tsp": 3,
+        "nand_cofactor": 1, "nand_nor": 2, "predation": 4, "tsp": 3,
         "two_cells": 2,
     }  # fmt: skip
 
@@ -287,3 +287,16 @@ def test_guide_mentions_every_word_and_operator() -> None:
     code = " ".join(re.findall(r"`([^`]+)`", GUIDE.replace("```", "")))
     symbols = {op for level in LEVELS for op in level}
     assert {w for w in RESERVED | symbols if w not in code} == set()
+
+
+@pytest.mark.parametrize(("x", "y"), [(0, 0), (0, 1), (1, 0), (1, 1)])
+def test_nand_and_nor_follow_their_truth_tables(x: int, y: int) -> None:
+    rules = load("nand_nor")
+    wires = (f"wire({x})", f"wire({y})")
+    for enzyme, result in (("nand()", 1 - x * y), ("nor()", (1 - x) * (1 - y))):
+        used = set()
+        for seed in range(20):
+            consumed, emitted = react(rules, enzyme, *wires, seed=seed)
+            assert emitted == [f"wire({result})"]
+            used.update(consumed)
+        assert used == set(wires)  # either may be replaced
