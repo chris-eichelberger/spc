@@ -1,11 +1,19 @@
 # SPC: Simulated Protein Computing
 
+[![Code mostly written by Claude Code](https://img.shields.io/badge/code_mostly_written_by-Claude_Code-D97757?logo=claude&logoColor=white)](#who-wrote-this)
+
 Computation by large populations of small, tree-shaped programs ("enzymes") that bind, transform and
 release data particles, loosely inspired by how proteins interact in a cell.
 
 This is a Python rewrite of a Java research project (2004–2010). It can run simulations in a single
 compartment; diffusion between compartments is still to come. [PLAN.md](PLAN.md) has the review of the
 original and the phased plan.
+
+## Who wrote this
+
+Most of the code here, with its tests and documentation, was written by [Claude Code](https://claude.com/claude-code), an AI
+coding tool. It is based on an earlier Java project written by a human, who also sets the goals of this version, influences its
+design and decides what goes in.
 
 ## Running a simulation
 
