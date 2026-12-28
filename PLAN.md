@@ -12,11 +12,12 @@ Phases 0 to 3 are done. Every program runs and is checked against theory, and th
 been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either.
 [docs/results-since-2009.md](docs/results-since-2009.md) compares old and corrected results.
 
-**Next:** Phase 4, conservation of mass and energy. Its first step is done: an enzyme can now stay bound to its
-substrate. Mass is defined, a fixed amount per element, and a run
-can be made to conserve it. NAND, Fibonacci, TSP and predation now do. Energy is built
-too, as tension in springs that reactions spend and light rewinds, and predation runs on it, now with Lotka-Volterra cycles. What is left of Phase 4 is
-the written recommendation: when a program should conserve, and whether computing should cost energy.
+Phase 4 is done too. An enzyme can stay bound to its substrate. A run can be made to conserve mass, a fixed amount per element, and
+energy, as tension in springs that reactions spend and light rewinds. NAND, Fibonacci, TSP and predation conserve mass,
+and predation conserves energy and gives Lotka-Volterra cycles. The [recommendation](#phase-4-conservation-of-mass-and-energy-done)
+says when to use each.
+
+**Next:** Phase 5, space: many connected places that keep their contents.
 
 ## 1. What the project was
 
@@ -301,14 +302,24 @@ check consistency, and that code is now deleted.
 **Done when** each has a one-command run and plot, plus a short note on old versus corrected results.
 2009 mode is then deleted. All of this holds.
 
-### Phase 4: Conservation of mass and energy
+### Phase 4: Conservation of mass and energy (done)
 An original goal that was never coded: the dissertation says the system "does not enforce conservation of
 mass", though "it is recommended". Investigate it here, once the experiments show what real programs do and before
 space adds more ways to gain or lose particles.
 
-Today a rule can create or destroy anything. Of the ported programs only NAND and the
-oscillator keep their particle count constant; predation creates particles from nothing, and
-Fibonacci grows about fivefold before shrinking back.
+**Recommendation:**
+- *Conserving is a choice for each program,* through `conserve_mass` and `conserve_energy`, checked on every reaction. Use both in any
+  program that claims to model real biology. Correcting predation showed what goes unnoticed without them: 60% of
+  its hunts created energy.
+- *Computing is free by default.* A program about an algorithm need not pay, and paying fairly wouldn't change its answer.
+- *A rule that does charge for computing should charge for each switch, the same in both directions.* A one-sided cost makes the
+  answer depend on the energy supply. Use one only if that is what you are studying. Real cells often do work that way.
+
+The evidence is below: spare parts, energy in predation, and the cost of computing in NAND.
+
+At the start of this phase a rule could create or destroy anything. Of the ported programs only NAND and the
+oscillator kept their particle count constant; predation created particles from nothing, and
+Fibonacci grew about fivefold before shrinking back.
 
 **Enzymes that stay bound (done).** Real rates do depend on this. Without it, every enzyme can work once per
 tick, and its speed is half its highest when substrate is about 0.7 per place, whatever the rule says. In real enzymes both
@@ -477,8 +488,33 @@ whichever are scarcer.
   set its own limit.
 - Spending is one-way. Real reactions also run backwards, at rates that depend on their energies. Tension gives each
   particle the energy that would need, so it could be added later.
-- Computing stays free: NAND and the others change plain integers without spending anything. Real cells pay to switch a
-  signal. A rule can choose to pay by using an `energy(1)`, but whether it must is left open.
+
+**What if computing costs energy? (measured in NAND)** NAND and the others change plain integers for free, while real cells pay to
+switch a signal. [`spikes/nand_energy_cost.py`](spikes/nand_energy_cost.py) tries three ways to pay one unit from an `energy(1)`.
+Theory first. If making a 1 and making a 0 cost the same, scarce energy slows both alike, and the balance stays at 1 - a = a²,
+0.618 ones. If only making a 1 costs, and φ is the chance of finding energy, the balance moves to φ(1 - a) = a². The speed follows from
+the scarcest item in each place, with as much paid as light absorbed. Averages of 6 runs, with nothing fitted:
+
+| What pays | Light | Ones, found | Derived | Reactions per tick, found | Derived |
+|---|---:|---:|---:|---:|---:|
+| Nothing | | 0.618 | 0.618 | 698 | 698 |
+| Every reaction | 50 | 0.620 | 0.618 | 50 | 50 |
+| | 600 | 0.618 | 0.618 | 520 | 519 |
+| | 2,000 | 0.618 | 0.618 | 637 | 636 |
+| Every switch | 50 | 0.619 | 0.618 | 65 | 65 |
+| | 600 | 0.618 | 0.618 | 601 | 600 |
+| | 2,000 | 0.618 | 0.618 | 654 | 653 |
+| Only setting a 1 | 10 | 0.194 | 0.193 | 9.2 | 9.2 |
+| | 150 | 0.456 | 0.454 | 51.5 | 50.8 |
+| | 600 | 0.490 | 0.485 | 59.3 | 58.0 |
+
+(The last three have 3,000 places, not 300, so their speeds can't be compared with the others.)
+- *A fair cost limits the speed, not the answer.*
+- *Paying per switch wastes nothing.* About 24% of reactions put back the same value, and charging for those buys nothing.
+- *A one-sided cost changes the answer,* even in bright light, as long as some enzymes find no energy.
+- *Not explained:* with a one-sided cost, 1% more ones and 2% more reactions are found than derived at the brightest. That is more than chance.
+  Perhaps enzymes compete for the same wires, which the derivation ignores.
+- Only NAND was tried. It settles to a balance; a program that must finish, like Fibonacci, may differ.
 
 **Done when** there is a written recommendation backed by those rewrites, and either a per-program
 conservation setting that is checked on every reaction, or a documented reason not to have one.
