@@ -42,27 +42,62 @@ def contents(space: Connected, fits: Callable[[Protein], bool] = A.__eq__) -> li
 
 
 def test_neighbours() -> None:
-    line, grid = Layout(4), Layout(3, 2)
+    line = Layout(4)
     assert [line.neighbours(p) for p in range(4)] == [(1,), (0, 2), (1, 3), (2,)]
-    # 0 1 2
-    # 3 4 5
-    assert sorted(grid.neighbours(1)) == [0, 2, 4]
-    assert sorted(grid.neighbours(5)) == [2, 4]
     assert Layout(1).neighbours(0) == ()
+    # 0   1   2
+    #   3   4   5
+    # 6   7   8
+    hexagons = Layout(3, 3)
+    assert hexagons.neighbours(4) == (1, 2, 3, 5, 7, 8)
+    assert hexagons.neighbours(0) == (1, 3)
 
 
-@given(st.integers(1, 8), st.integers(1, 8))
-def test_every_connection_goes_both_ways(width: int, height: int) -> None:
-    layout = Layout(width, height)
+@pytest.mark.parametrize("z", range(1, 7))
+def test_layers_are_packed_closely(z: int) -> None:
+    layout = Layout(5, 5, 8)
+    [place] = layout.region((2, 2), (2, 2), (z, z))
+    near = [layout.position(p) for p in layout.neighbours(place)]
+    here = layout.position(place)
+    steps = [tuple(b - a for a, b in zip(here, there, strict=True)) for there in near]
+    assert sorted(round(step[2], 3) for step in steps) == [-0.816] * 3 + [0.0] * 6 + [0.816] * 3
+    # Nothing is nearer than a neighbour, and no direction is favoured.
+    others = set(range(layout.places)) - {place}
+    assert min(math.dist(here, layout.position(p)) for p in others) == pytest.approx(1)
+    for i in range(3):
+        assert sum(step[i] for step in steps) == pytest.approx(0)
+        for j in range(3):
+            assert sum(s[i] * s[j] for s in steps) == pytest.approx(4 * (i == j))
+
+
+def test_hexagons_spread_evenly_to_a_finer_degree_than_squares() -> None:
+    """The fourth power of a step's length along a direction is the same for every direction."""
+    layout = Layout(5, 5)
+    here = layout.position(12)
+    steps = [layout.position(p) for p in layout.neighbours(12)]
+    totals = [
+        sum(
+            ((x - here[0]) * math.cos(angle) + (y - here[1]) * math.sin(angle)) ** 4
+            for x, y, _ in steps
+        )
+        for angle in (0, 0.2, 0.5, 1.1)
+    ]
+    assert totals == pytest.approx([9 / 4] * 4)
+
+
+@given(st.integers(1, 6), st.integers(1, 6), st.integers(1, 6))
+def test_every_connection_goes_both_ways(width: int, height: int, depth: int) -> None:
+    layout = Layout(width, height, depth)
     pairs = {(a, b) for a in range(layout.places) for b in layout.neighbours(a)}
     assert pairs == {(b, a) for a, b in pairs}
-    assert len(pairs) == 2 * (width * (height - 1) + height * (width - 1))
+    assert all(a != b for a, b in pairs)
 
 
 def test_regions() -> None:
     assert Layout(5).region((1, 3)) == (1, 2, 3)
     assert Layout(3, 3).region((1, 2), (0, 1)) == (1, 2, 4, 5)
     assert Layout(3, 3).region((0, 0)) == (0, 3, 6)
+    assert Layout(2, 2, 3).region(z=(1, 1)) == (4, 5, 6, 7)
     with pytest.raises(ValueError, match="does not fit"):
         Layout(5).region((3, 5))
 
@@ -72,7 +107,13 @@ def test_regions() -> None:
 
 @pytest.mark.parametrize(
     ("layout", "chance", "start"),
-    [(Layout(15), 300, 7), (Layout(15), 500, 0), (Layout(5, 5), 250, 12), (Layout(5, 5), 40, 0)],
+    [
+        (Layout(15), 300, 7),
+        (Layout(15), 500, 0),
+        (Layout(5, 5), 160, 12),
+        (Layout(5, 5), 40, 0),
+        (Layout(4, 4, 4), 83, 21),
+    ],
 )
 def test_diffusion_follows_from_the_connections(layout: Layout, chance: int, start: int) -> None:
     copies, ticks = 20_000, 12
@@ -125,15 +166,15 @@ def test_reactions_need_a_shared_place_and_leave_their_products_there() -> None:
     assert contents(space) == [0, 0, 5]
 
 
-@given(st.integers(0, 2**32), st.integers(1, 5), st.integers(1, 5), st.integers(0, 250))
-def test_moving_and_reacting_conserve_mass(seed: int, width: int, height: int, chance: int) -> None:
+@given(st.integers(0, 2**32), st.builds(Layout, *[st.integers(1, 4)] * 3), st.integers(0, 83))
+def test_moving_and_reacting_conserve_mass(seed: int, layout: Layout, chance: int) -> None:
     rules = parse_program("""
         enzyme split(): consume A(n) emit A(n) A(n)
         enzyme join(): consume A(n) A(n) emit A(n + 1)
         enzyme hold_one(): consume A(_) hold when chance(1, 3) release when chance(1, 3) emit C()
     """)
     masses = Masses(rules)
-    space = Connected(Layout(width, height), Movement(chance, {"join": 0}), ExactCounts)
+    space = Connected(layout, Movement(chance, {"join": 0}), ExactCounts)
     made = Compartment(rules, space, random.Random(seed), masses=masses)
     for text in ("split()", "join()", "hold_one()", "A(1)", "spare()"):
         made.add(parse_particle(text, rules), 20)
@@ -196,9 +237,9 @@ def test_a_lasting_gradient() -> None:
 # --- configuration
 
 
-def grid(**changes: object) -> dict[str, object]:
+def hexagons(**changes: object) -> dict[str, object]:
     space = {
-        "layout": "grid",
+        "layout": "hexagons",
         "width": 4,
         "moves_per_1000": {"others": "$drift", "swap": 0},
         "regions": {"corner": {"x": [0, 0], "y": [2, 2]}, "top": {"x": [0, 3], "y": [0, 0]}},
@@ -228,7 +269,7 @@ def simulation(config: dict[str, object]) -> Simulation:
 
 
 def test_regions_say_where_to_start_and_where_to_look() -> None:
-    first, *_, last = simulation(grid()).rows()
+    first, *_, last = simulation(hexagons()).rows()
     assert (first["corner"] or 0) >= 7
     assert first["swaps on top"] == 9
     assert first["all"] == 37
@@ -240,28 +281,37 @@ def test_regions_say_where_to_start_and_where_to_look() -> None:
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"width": None}, "a grid needs a 'width'"),
-        ({"width": 5}, "12 places don't fill rows of 5"),
-        ({"layout": "line"}, "a line has none"),
+        ({"width": None}, "the layout 'hexagons' needs width;"),
+        ({"width": 5}, "12 places can't be arranged"),
+        ({"layout": "line"}, "the layout 'line' needs no sizes;"),
+        ({"layout": "layers"}, "the layout 'layers' needs width and height;"),
+        ({"layout": "layers", "height": 5}, "12 places can't be arranged"),
         ({"moves_per_1000": {"A": 5}}, "needs a chance for 'others'"),
-        ({"moves_per_1000": {"others": 251}}, "with 4 connections, a chance can be at most 250"),
+        ({"moves_per_1000": {"others": 167}}, "with 6 connections, a chance can be at most 166"),
         ({"moves_per_1000": {"others": 1, "Z": 5}}, "no particle in this run is labelled Z"),
         ({"moves_per_1000": {"others": "$no"}}, "no value was given for $no"),
         ({"regions": {}}, "infuse[0].region: there is no region 'corner'"),
         (
             {"regions": {"corner": {"x": [0, 4]}, "top": {"x": [0, 0]}}},
-            "space.regions.corner: does not fit in 4 by 3 places",
+            "space.regions.corner: does not fit in 4 columns, 3 rows and 1 layers",
         ),
     ],
 )
 def test_mistakes_about_space(changes: dict[str, object], message: str) -> None:
     with pytest.raises(ConfigError) as error:
-        simulation(grid(**changes))
+        simulation(hexagons(**changes))
     assert message in str(error.value)
 
 
+def test_layers_from_a_configuration() -> None:
+    config = hexagons(layout="layers", height=1, regions={"corner": {"z": [2, 2]}, "top": {}})
+    made = simulation(config)
+    assert made.regions["corner"] == (8, 9, 10, 11)
+    assert len(made.regions["top"]) == 12
+
+
 def test_regions_need_a_space() -> None:
-    config = grid()
+    config = hexagons()
     del config["space"]
     with pytest.raises(ConfigError, match="there is no region 'corner'"):
         simulation(config)
@@ -344,14 +394,14 @@ def joins(job: tuple[int | None, int, int]) -> float:
         ],
     }
     if moves is not None:
-        config["space"] = {"layout": "grid", "width": 20, "moves_per_1000": {"others": moves}}
+        config["space"] = {"layout": "hexagons", "width": 20, "moves_per_1000": {"others": moves}}
     rows = list(Simulation(parse_config(json.dumps(config)), source).rows())[400:]
     return statistics.mean(row["join reactions"] or 0 for row in rows)
 
 
 def test_reactions_are_limited_by_movement() -> None:
     """Fast movement approaches well mixed if reactions are slower still. Slow movement does not."""
-    cases = [(10, 100), (50, 100), (250, 100), (None, 100), (250, 10), (None, 10)]
+    cases = [(6, 100), (29, 100), (145, 100), (None, 100), (145, 10), (None, 10)]
     jobs = [(moves, chance, seed) for moves, chance in cases for seed in range(4)]
     with ProcessPoolExecutor(12) as pool:
         found = list(pool.map(joins, jobs))

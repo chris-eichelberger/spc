@@ -146,14 +146,15 @@ class Simulation:
         places, space = self.config.places, self.config.space
         if space is None:
             return Mixed(store(), places)
-        if places % (space.width or places):
-            raise ConfigError(f"space.width: {places} places don't fill rows of {space.width}")
         width = space.width or places
-        layout = Layout(width, places // width)
+        height = space.height or max(places // width, 1)
+        layout = Layout(width, height, places // (width * height))
+        if layout.places != places:
+            raise ConfigError(f"space: {places} places can't be arranged with these sizes")
         for name, region in space.regions.items():
-            rows = None if region.y is None else (region.y[0], region.y[1])
+            spans = [None if r is None else (r[0], r[1]) for r in (region.x, region.y, region.z)]
             try:
-                self.regions[name] = layout.region((region.x[0], region.x[1]), rows)
+                self.regions[name] = layout.region(*spans)
             except ValueError as problem:
                 raise ConfigError(f"space.regions.{name}: {problem}") from None
         chances = {

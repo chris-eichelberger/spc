@@ -17,7 +17,7 @@ energy, as tension in springs that reactions spend and light rewinds. NAND, Fibo
 and predation conserves energy and gives Lotka-Volterra cycles. The [recommendation](#phase-4-conservation-of-mass-and-energy-done)
 says when to use each.
 
-**Next:** Phase 5, space, is under way. Places can keep their contents, on a line or a grid, and particles diffuse between
+**Next:** Phase 5, space, is under way. Places can keep their contents, on a line, in hexagons or in stacked layers, and particles diffuse between
 them as theory predicts. Membranes and channels come next.
 
 ## 1. What the project was
@@ -545,7 +545,7 @@ there. The average flow is the same as diffusion down a gradient, and nothing is
 each connection the same chance in both directions makes the resting state uniform, whatever the layout.
 
 **Steps** (1 and 3 are done, and movement per species from 2)
-1. Places that persist, with connections laid out as a line, a grid, or all to all. All to all must reproduce
+1. Places that persist, with connections laid out as a line, a sheet, stacked layers, or all to all. All to all must reproduce
    today's results, so every current program and test carries over.
 2. Movement per species, then membranes, then channels.
 3. Starting contents and measurements by region, since "how many" now also needs "where".
@@ -563,20 +563,44 @@ each connection the same chance in both directions makes the resting state unifo
 **Measured so far** ([docs/configuration.md](docs/configuration.md#places-that-keep-their-contents) says how to use it):
 - *Well-mixed programs are unchanged.* All nine give exactly the same results as before, number for number. Well mixed is a
   special case with one store, as particles that forget where they were need no more.
-- *Diffusion follows from the connections,* on a line and a grid, from the middle and from a corner.
+- *Diffusion follows from the connections,* on a line, in hexagons and in layers, from the middle and from a corner.
 - *A lasting gradient has the shape derived.* If each particle decays with chance q and takes each connection with chance p, it
   thins out by a factor r per place, where r + 1/r = 2 + q/(p(1 - q)).
 - *Two cells stay different* (`programs/two_cells.json`). With 20 enzymes in every place, 2.27 of 100 A should be on the side that uses
   it up, and 2.37 were (standard error 0.03). That is 4% more than derived, which I can't yet explain. When the
   enzymes are placed at random, as in the program itself, it is about 12% more, probably because some places get fewer.
-- *Slow movement slows reactions.* On a 20 x 20 grid, where A is used up on meeting B and later comes back:
+- *Slow movement slows reactions.* With 400 places, where A is used up on meeting B and later comes back, reactions per tick were:
 
-| Moves per 1,000 | 2 | 10 | 50 | 250 | Well mixed |
-|---|---:|---:|---:|---:|---:|
-| Reactions per tick | 0.73 | 1.19 | 2.34 | 3.05 | 3.38 |
+| Spreading speed | Hexagons | Layers |
+|---|---:|---:|
+| 0.005 | 0.91 | 1.00 |
+| 0.02 | 1.58 | 1.71 |
+| 0.08 | 2.56 | 2.76 |
+| Fastest allowed: 0.25, 0.21 | 3.12 | 3.22 |
+| Well mixed | 3.38 | 3.38 |
 
-  Even the fastest movement gives only 90% of the well-mixed rate, as an A that comes back is still near the same B. When
-  a meeting succeeds only one time in ten, movement has time to mix them, and it gives 97%.
+  Speed is the diffusion constant, in places per tick. Even the fastest movement falls short of well mixed, as an A
+  that comes back is still near the same B. When a meeting succeeds only one time in ten, movement has time to mix them, and
+  both come within 5%.
+
+**Why hexagons and stacked layers (decided).** Particles in a cell spread equally in all directions, but on a grid they favour
+its axes. I grew a patch from one point, with slow movement (0.01) and 10% growth per tick, and compared its longest and shortest
+radius:
+
+| Arrangement | Neighbours | Out of round |
+|---|---:|---:|
+| Squares | 4 | 8.2% |
+| Hexagons | 6 | 0.7% |
+| Cubes | 6 | 12.6% |
+| Layers of hexagons, close-packed | 12 | 3.7% |
+| Body-centred cubic, two movement rates | 14 | 1.3% |
+
+- The last is rounder but needs two kinds of connection. In the others every neighbour is equally far away, so one chance is enough.
+- A layer is itself a sheet of hexagons, so a membrane can be a flat layer inside a cell.
+- Cells in real sheets average [close to six neighbours](https://www.frontiersin.org/articles/10.3389/fphy.2022.898160/full), and the
+  cell simulator [Spatiocyte](https://arxiv.org/pdf/1605.03726) uses a close-packed arrangement with 12.
+- *Reaction rates hardly depend on the shape, but do depend on the dimensions.* At the same speed, squares and hexagons agree to
+  within 2 points in 100, while 3D arrangements react faster than 2D ones, as in the table before this one.
 
 **To settle on the way**
 - *How big is a place?* Everything in one can meet within a tick, so it must hold only a few particles of each

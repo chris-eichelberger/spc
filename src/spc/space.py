@@ -5,6 +5,7 @@ in every tick, so position means nothing. When places are `Connected`, they keep
 particles step at random to the places next door.
 """
 
+import math
 import random
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -72,32 +73,71 @@ class Mixed:
         return found
 
 
+# Where each layer sits over the one below, in the hollows between its places. The fourth layer is
+# straight above the first. Lengths are in distances between neighbours.
+LAYER_SHIFTS = ((0.0, 0.0), (0.5, math.sqrt(3) / 6), (0.0, math.sqrt(3) / 3))
+
+
 @dataclass(frozen=True)
 class Layout:
-    """Places in rows. Each connects to those beside, above and below it. A line is one row."""
+    """Hexagonal places in rows, and layers of them packed as closely as oranges in a crate.
+
+    Each place touches 6 others in its layer, 3 above and 3 below, all equally far away, so nothing
+    favours the directions of the rows as a square grid would. A line is a single row.
+    """
 
     width: int
     height: int = 1
+    depth: int = 1
 
     @property
     def places(self) -> int:
-        return self.width * self.height
+        return self.width * self.height * self.depth
+
+    def _place(self, x: int, y: int, z: int) -> int:
+        return (z * self.height + y) * self.width + x
+
+    def _column_row_layer(self, place: int) -> tuple[int, int, int]:
+        rest, x = divmod(place, self.width)
+        z, y = divmod(rest, self.height)
+        return x, y, z
+
+    def position(self, place: int) -> tuple[float, float, float]:
+        """The centre of a place. Odd rows are shifted by half a place."""
+        x, y, z = self._column_row_layer(place)
+        across, along = LAYER_SHIFTS[z % 3]
+        return x + y % 2 / 2 + across, y * math.sqrt(3) / 2 + along, z * math.sqrt(2 / 3)
 
     def neighbours(self, place: int) -> tuple[int, ...]:
-        y, x = divmod(place, self.width)
-        beside = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
-        return tuple(
-            j * self.width + i for i, j in beside if 0 <= i < self.width and 0 <= j < self.height
+        """The places it touches, which are those at a distance of 1."""
+        x, y, z = self._column_row_layer(place)
+        here = self.position(place)
+        near = (
+            self._place(i, j, k)
+            for k in range(max(z - 1, 0), min(z + 2, self.depth))
+            for j in range(max(y - 1, 0), min(y + 2, self.height))
+            for i in range(max(x - 1, 0), min(x + 2, self.width))
         )
+        return tuple(p for p in near if math.isclose(math.dist(here, self.position(p)), 1))
 
-    def region(self, x: tuple[int, int], y: tuple[int, int] | None = None) -> tuple[int, ...]:
-        """The places in these columns and rows, counted from 0 and including both ends."""
-        first, last = y or (0, self.height - 1)
-        if not (0 <= x[0] <= x[1] < self.width and 0 <= first <= last < self.height):
-            raise ValueError(f"does not fit in {self.width} by {self.height} places")
-        return tuple(
-            j * self.width + i for j in range(first, last + 1) for i in range(x[0], x[1] + 1)
-        )
+    def region(
+        self,
+        x: tuple[int, int] | None = None,
+        y: tuple[int, int] | None = None,
+        z: tuple[int, int] | None = None,
+    ) -> tuple[int, ...]:
+        """The places in these columns, rows and layers, counted from 0 and including both ends."""
+        spans = []
+        for given, size in ((x, self.width), (y, self.height), (z, self.depth)):
+            first, last = given or (0, size - 1)
+            if not 0 <= first <= last < size:
+                raise ValueError(
+                    f"does not fit in {self.width} columns, {self.height} rows and "
+                    f"{self.depth} layers"
+                )
+            spans.append(range(first, last + 1))
+        columns, rows, layers = spans
+        return tuple(self._place(i, j, k) for k in layers for j in rows for i in columns)
 
 
 @dataclass(frozen=True)

@@ -93,12 +93,23 @@ their contents and connect to their neighbours, so one part of the volume can di
 "observe": [ { "name": "A on the left", "count": "A()", "region": "left" } ]
 ```
 
-- `layout` is a `line`, or a `grid` with a `width`. Each place connects to those beside it, and in a grid to those above and
-  below it.
+- `layout` says how places connect. `places` is always the total.
+
+  | Layout | Sizes to give | Neighbours | Suits |
+  |---|---|---:|---|
+  | `line` | none | 2 | Gradients, and the simplest tests |
+  | `hexagons` | `width` | 6 | A membrane, or a sheet of cells |
+  | `layers` | `width` and `height` | 12 | The inside of a cell |
+
+  Layers are hexagon sheets stacked as closely as oranges in a crate, so each place also touches 3 above and 3 below. All neighbours are
+  equally far away, and particles spread almost equally in every direction. On a square grid they would favour its axes.
 - `moves_per_1000` is the chance, in each tick, that a particle takes any one of its connections, out of 1,000. Give one
-  for each label that differs, and one for all the `others`; 0 keeps a particle where it is. An enzyme's label is its name. The
-  most is 500 on a line and 250 in a grid, as a particle takes at most one connection in a tick.
-- `regions` names blocks of places by their first and last column `x` and, if you like, row `y`, counted from 0.
+  for each label that differs, and one for all the `others`; 0 keeps a particle where it is. An enzyme's label is its name. A
+  particle takes at most one connection in a tick, so the most is 500 on a line, 166 in hexagons and 83 in layers. With more
+  connections, the same chance spreads particles faster: for places of the same volume, about 2.5 times as fast in layers as
+  in a grid of cubes, and in hexagons 1.7 times as fast as in a grid of squares.
+- `regions` names blocks of places by their first and last column `x`, row `y` and layer `z`, counted from 0. Leave one out to
+  include all of it.
 - `region` in `infuse` puts each copy in a place of that region at random; without it, anywhere. In `observe`, it
   measures only there.
 

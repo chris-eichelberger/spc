@@ -71,22 +71,27 @@ type Range = Annotated[list[Annotated[int, Field(ge=0)]], Field(min_length=2, ma
 
 
 class Region(_Section):
-    """The first and last column, and row, of a block of places."""
+    """The first and last column, row and layer of a block of places. Leave one out for all."""
 
-    x: Range
+    x: Range | None = None
     y: Range | None = None
+    z: Range | None = None
 
 
 class SpaceSettings(_Section):
-    layout: Literal["line", "grid"]
+    layout: Literal["line", "hexagons", "layers"]
     width: Annotated[int, Field(ge=1)] | None = None
+    height: Annotated[int, Field(ge=1)] | None = None
     moves_per_1000: dict[ConstantName, Amount]
     regions: dict[ConstantName, Region] = {}
 
     @model_validator(mode="after")
     def _fits_the_layout(self) -> Self:
-        if (self.width is None) == (self.layout == "grid"):
-            raise ValueError("a grid needs a 'width', and a line has none")
+        needed = {"line": [], "hexagons": ["width"], "layers": ["width", "height"]}[self.layout]
+        given = [name for name in ("width", "height") if getattr(self, name) is not None]
+        if given != needed:
+            sizes = " and ".join(needed) or "no sizes"
+            raise ValueError(f"the layout {self.layout!r} needs {sizes}; 'places' gives the rest")
         if "others" not in self.moves_per_1000:
             raise ValueError("'moves_per_1000' needs a chance for 'others', the labels not listed")
         return self
