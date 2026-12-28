@@ -150,6 +150,7 @@ class Config(_Section):
     places: Annotated[int, Field(ge=1)]
     space: SpaceSettings | None = None
     seed: Annotated[int, Field(ge=0)] | None = None
+    engine: Literal["fast", "reference"] = "fast"
     constants: dict[ConstantName, Constant] = {}
     infuse: Annotated[list[Infusion], Field(min_length=1)]
     conserve_mass: bool = False

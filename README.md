@@ -29,6 +29,8 @@ That prints a short report and saves the results in a new folder, `runs/nand-001
 | `summary.json` | How the run ended, final counts and timing |
 | `config.json`, `enzymes.spc` | Everything needed to repeat the run exactly |
 
+There are [two engines](docs/configuration.md#two-engines) that behave alike: a fast one, used by default, and a readable reference.
+
 Use `--seed`, `--ticks` and `--out` to override the seed, the length and where results go, and `--set name=value` to
 change a constant. To repeat a run with many seeds, or over a range of values, and average the results:
 

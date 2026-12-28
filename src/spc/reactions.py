@@ -108,7 +108,7 @@ def _several(value: Protein | tuple[Protein, ...]) -> tuple[Protein, ...]:
     return value
 
 
-def _integer(expr: Expr, values: Values, rng: Random) -> int:
+def integer(expr: Expr, values: Values, rng: Random) -> int:
     value = evaluate(expr, values, rng)
     if not isinstance(value.head, int):
         raise Failed(f"{expr} is {value}, not an integer")
@@ -118,17 +118,17 @@ def _integer(expr: Expr, values: Values, rng: Random) -> int:
 def _compute(expr: Expr, values: Values, rng: Random) -> int:
     match expr:
         case Unary("not", operand):
-            return int(_integer(operand, values, rng) == 0)
+            return int(integer(operand, values, rng) == 0)
         case Unary("-", operand):
-            return -_integer(operand, values, rng)
+            return -integer(operand, values, rng)
         case Binary("and", left, right):
-            return int(bool(_integer(left, values, rng) and _integer(right, values, rng)))
+            return int(bool(integer(left, values, rng) and integer(right, values, rng)))
         case Binary("or", left, right):
-            return int(bool(_integer(left, values, rng) or _integer(right, values, rng)))
+            return int(bool(integer(left, values, rng) or integer(right, values, rng)))
         case Binary(operator, left, right):
-            return _arithmetic(operator, _integer(left, values, rng), _integer(right, values, rng))
+            return _arithmetic(operator, integer(left, values, rng), integer(right, values, rng))
         case Call(function, arguments):
-            numbers = [_integer(a, values, rng) for a in arguments]
+            numbers = [integer(a, values, rng) for a in arguments]
             match function:
                 case "abs":
                     return abs(numbers[0])
@@ -252,10 +252,11 @@ class Place:
         self._gave_up = False
         found = self._search(patterns, values, rng)
         if found is None:
-            # What is free only shrinks during a tick, so equal enzymes would fail again.
-            self._stuck.add(enzyme)
             if self._gave_up:
                 self.cut_short[str(enzyme.head)] += 1
+            else:
+                # What is free only shrinks during a tick, so equal enzymes would fail again.
+                self._stuck.add(enzyme)
         return found
 
     def _search(
@@ -373,7 +374,7 @@ def activate(
     The caller must hold the enzyme's own particle, if it is in the place, so that it
     cannot bind itself. Returns None, with every binding released, if nothing happened.
     """
-    rule = _rule_of(rules, enzyme)
+    rule = rule_of(rules, enzyme)
     held: list[int] = []
     reaction = None
     try:
@@ -387,7 +388,7 @@ def activate(
     return reaction
 
 
-def _rule_of(rules: Mapping[str, Rule], enzyme: Protein) -> Rule:
+def rule_of(rules: Mapping[str, Rule], enzyme: Protein) -> Rule:
     rule = rules.get(str(enzyme.head))
     if rule is None:
         raise ValueError(f"{enzyme} is not an enzyme")
@@ -408,12 +409,12 @@ def _react(
     particles = tuple(place.particles[position] for position in positions)
 
     if rule.hold is not None:
-        if rule.hold.when is not None and not _integer(rule.hold.when, values, rng):
+        if rule.hold.when is not None and not integer(rule.hold.when, values, rng):
             raise Failed("the condition for binding does not hold")
         together = Protein(BOUND, enzyme, *particles)
         return Reaction(particles, (enzyme, *particles), (together,), "bind")
 
-    emitted = _emit(_choose(rule, values, rng), values, rng) if rule.outcomes else ()
+    emitted = emit(_choose(rule, values, rng), values, rng) if rule.outcomes else ()
     consumed, _ = _divide(rule, particles, rng)
     if not emitted and not consumed:
         return None
@@ -426,12 +427,12 @@ def _react(
 def _choose(rule: Rule, values: Values, rng: Random) -> Outcome:
     """The first outcome whose condition is true."""
     for outcome in rule.outcomes:
-        if outcome.when is None or _integer(outcome.when, values, rng):
+        if outcome.when is None or integer(outcome.when, values, rng):
             return outcome
     raise Failed("no condition holds")
 
 
-def _emit(outcome: Outcome, values: Values, rng: Random) -> tuple[Protein, ...]:
+def emit(outcome: Outcome, values: Values, rng: Random) -> tuple[Protein, ...]:
     emitted: list[Protein] = []
     for expr in outcome.emit:
         particle = evaluate(expr, values, rng)
@@ -488,13 +489,13 @@ def continue_bound(
     if values is None:
         raise ValueError(f"{together} is not something an enzyme could hold")
     enzyme, *particles = together.children
-    rule = _rule_of(rules, enzyme)
+    rule = rule_of(rules, enzyme)
     try:
         outcome = _choose(rule, values, rng)
         if outcome.release:
             return Reaction((), (together,), together.children, "release")
         _, left = _divide(rule, particles, rng)
-        after = (enzyme, *left, *_emit(outcome, values, rng))
+        after = (enzyme, *left, *emit(outcome, values, rng))
         spares, surplus = place.balance((together,), after)
     except Failed as reason:
         log.debug("%s stays: %s", together, reason)

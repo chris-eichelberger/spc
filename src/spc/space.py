@@ -212,15 +212,15 @@ class Connected:
         self.total = 0
         self.stores = [store() for _ in range(self.places)]
         self.contents = Together(self.stores)
-        self._moves = moves
-        self._neighbours = [layout.neighbours(place) for place in range(self.places)]
-        most = max(map(len, self._neighbours))
+        self.moves = moves
+        self.neighbours = [layout.neighbours(place) for place in range(self.places)]
+        most = max(map(len, self.neighbours))
         if moves.highest * most > 1000:
             raise ValueError(f"with {most} connections, a chance can be at most {1000 // most}")
-        self._membranes = membranes
+        self.membranes = membranes
         self._crossed = {  # which membranes lie between two neighbours
             (here, there): crossed
-            for here, neighbours in enumerate(self._neighbours)
+            for here, neighbours in enumerate(self.neighbours)
             for there in neighbours
             if (crossed := [i for i, m in enumerate(membranes) if m.between(here, there)])
         }
@@ -253,7 +253,7 @@ class Connected:
                 {place: self.stores[place].count(channel.is_open) for place in places}
                 for channel in membrane.channels
             ]
-            for membrane, places in zip(self._membranes, self._beside, strict=True)
+            for membrane, places in zip(self.membranes, self._beside, strict=True)
         ]
 
     def _turned_back(
@@ -265,7 +265,7 @@ class Connected:
         rng: random.Random,
     ) -> bool:
         for i in self._crossed.get((here, there), ()):
-            membrane = self._membranes[i]
+            membrane = self.membranes[i]
             if int(rng.random() * 1000) < membrane.passes.of(particle):
                 continue
             # Each open channel at either end is another chance to get through.
@@ -284,10 +284,10 @@ class Connected:
         for place, store in enumerate(self.stores):
             if not store.total:
                 continue
-            neighbours = self._neighbours[place]
+            neighbours = self.neighbours[place]
             for particle in store.shuffled(rng):
                 there = place
-                if chance := self._moves.of(particle):
+                if chance := self.moves.of(particle):
                     # Each neighbour has an equal share of the numbers below 1,000.
                     which = int(rng.random() * 1000) // chance
                     if which < len(neighbours) and not self._turned_back(

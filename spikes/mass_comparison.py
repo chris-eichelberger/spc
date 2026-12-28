@@ -18,6 +18,7 @@ from functools import cache
 from pathlib import Path
 
 from spc.config import parse_config
+from spc.engine import Compartment
 from spc.protein import Protein
 from spc.rules import Binding, Equals, Literal, Outcome, Rule
 from spc.runner import Simulation, load
@@ -73,6 +74,7 @@ def start(name: str, seed: int) -> Simulation:
     config = parse_config(path.read_text())
     infuse = [i for i in config.infuse if i.particles != ["spare()"]]
     changes = {"seed": seed, "conserve_mass": False, "masses": {}, "infuse": infuse}
+    changes["engine"] = "reference"
     return load(path, config.model_copy(update=changes))
 
 
@@ -103,9 +105,11 @@ def measure(name: str, reading: str, seed: int) -> Result:
     simulation = start(name, seed)
     first = contents(simulation, reading)
     result = Result([first.total()], first=first)
+    compartment = simulation.compartment
+    assert isinstance(compartment, Compartment)  # which can say what each reaction did
     for _ in range(simulation.config.ticks):
         total = result.series[-1]
-        for enzyme, reaction in simulation.compartment.tick():
+        for enzyme, reaction in compartment.tick():
             assert not any(p.head in simulation.rules for p in reaction.consumed + reaction.emitted)
             change: Elements = Counter()
             for particle in reaction.emitted:

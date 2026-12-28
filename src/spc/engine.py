@@ -1,16 +1,20 @@
-"""What happens in a tick: particles move, then react with what is in the same place."""
+"""What happens in a tick: particles move, then react with what is in the same place.
+
+This is the reference, written to be read. `spc.fast` does the same, faster.
+"""
 
 import random
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from spc.energy import SLACK, WOUND, total_energy
 from spc.mass import Masses
 from spc.protein import MAX_DEPTH, Protein
 from spc.reactions import DEFAULT_TRIES, Place, Reaction, activate, continue_bound
 from spc.rules import BOUND, Rule
-from spc.space import Space
+from spc.space import Connected, Space
 from spc.storage import Contents
 
 
@@ -23,6 +27,55 @@ class Limits:
     particles: int = 1_000_000  # in the compartment
     size: int = 1_000  # labels and integers in one particle
     tries: int = DEFAULT_TRIES  # by one enzyme looking for particles in one tick
+
+
+def complaint(particle: Protein, limits: Limits) -> str | None:
+    """Why a particle is too large, if it is."""
+    if particle.size > limits.size:
+        shown = f"{str(particle)[:60]}..." if particle.depth <= MAX_DEPTH else particle.head
+        return (
+            f"a particle has {particle.size:,} parts, above the limit of {limits.size:,}: {shown}"
+        )
+    if particle.depth > MAX_DEPTH:
+        return f"a {particle.head} particle is nested more than {MAX_DEPTH} deep"
+    return None
+
+
+def crowded(last: Protein, limits: Limits) -> str:
+    return (
+        f"there would be more than {limits.particles:,} particles; the last to be added was {last}"
+    )
+
+
+class Engine(Protocol):
+    """What a simulation needs from the volume it runs. `spc.fast` has another."""
+
+    masses: Masses | None
+    conserve_energy: bool
+    absorbed: int  # energy that light has added
+    heat: int  # energy that reactions have lost
+    cut_short: Counter[str]  # searches stopped by `limits.tries`
+
+    @property
+    def store(self) -> Contents:
+        """Everything there is, wherever it is."""
+        ...
+
+    def within(self, places: Sequence[int]) -> Contents:
+        """What is in these places."""
+        ...
+
+    def by_place(self, fits: Callable[[Protein], bool]) -> list[int]:
+        """How many particles pass a test, in each place."""
+        ...
+
+    def add(
+        self, particle: Protein, copies: int = 1, among: Sequence[int] | None = None
+    ) -> None: ...
+
+    def advance(self) -> Counter[str]:
+        """Run for one tick. Returns how many times each enzyme reacted."""
+        ...
 
 
 type Event = tuple[Protein, Reaction]  # what acted, and what it did
@@ -64,20 +117,30 @@ class Compartment:
 
     def add(self, particle: Protein, copies: int = 1, among: Sequence[int] | None = None) -> None:
         """Put each copy in one of these places at random, or in any place."""
-        if particle.size > self.limits.size:
-            shown = f"{str(particle)[:60]}..." if particle.depth <= MAX_DEPTH else particle.head
-            raise LimitReached(
-                f"a particle has {particle.size:,} parts, above the limit of "
-                f"{self.limits.size:,}: {shown}"
-            )
-        if particle.depth > MAX_DEPTH:
-            raise LimitReached(f"a {particle.head} particle is nested more than {MAX_DEPTH} deep")
+        if problem := complaint(particle, self.limits):
+            raise LimitReached(problem)
         if self.space.total + copies > self.limits.particles:
-            raise LimitReached(
-                f"there would be more than {self.limits.particles:,} particles; "
-                f"the last to be added was {particle}"
-            )
+            raise LimitReached(crowded(particle, self.limits))
         self.space.add(particle, copies, among, self.rng)
+
+    def within(self, places: Sequence[int]) -> Contents:
+        assert isinstance(self.space, Connected)
+        return self.space.within(places)
+
+    def by_place(self, fits: Callable[[Protein], bool]) -> list[int]:
+        assert isinstance(self.space, Connected)  # otherwise particles are nowhere in particular
+        return [store.count(fits) for store in self.space.stores]
+
+    def advance(self) -> Counter[str]:
+        """Run for one tick. Returns how many times each enzyme reacted.
+
+        Binding and letting go are not reactions.
+        """
+        return Counter(
+            str((acting.children[0] if acting.head == BOUND else acting).head)
+            for acting, reaction in self.tick()
+            if reaction.kind == "react"
+        )
 
     def tick(self) -> list[Event]:
         """Move the particles, let the enzymes react, then apply every change at once.

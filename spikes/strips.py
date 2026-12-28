@@ -24,6 +24,7 @@ from multiprocessing.synchronize import Barrier
 from pathlib import Path
 
 from spc.config import Config, parse_config
+from spc.engine import Compartment
 from spc.protein import Protein
 from spc.runner import load
 from spc.space import Chances, Connected
@@ -144,8 +145,9 @@ def work(
     ready: Barrier,
     reports: Queue[Report],
 ) -> None:
-    config = sheet(rows, seed)
+    config = sheet(rows, seed).model_copy(update={"engine": "reference"})
     compartment = load(PROGRAM, config).compartment
+    assert isinstance(compartment, Compartment)
     whole = compartment.space
     assert isinstance(whole, Connected)
     assert config.space is not None

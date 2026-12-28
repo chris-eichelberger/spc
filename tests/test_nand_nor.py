@@ -13,7 +13,7 @@ import pytest
 from spc.config import parse_config
 from spc.language import parse_particle
 from spc.runner import load
-from spc.space import Connected, Layout
+from spc.space import Layout
 
 PROGRAM = Path(__file__).parent.parent / "programs/nand_nor.json"
 SHEET = Layout(10, 10)
@@ -66,14 +66,13 @@ def run(job: tuple[int, int, int]) -> tuple[Amounts, list[float]]:
     data |= {"seed": seed, "ticks": TICKS, "observe_every": 5}
     data["constants"] |= {"enzymes": enzymes, "enzyme_drift": enzyme_drift}
     simulation = load(PROGRAM, parse_config(json.dumps(data)))
-    space = simulation.compartment.space
-    assert isinstance(space, Connected)
     one, zero = (parse_particle(f"wire({value})").__eq__ for value in (1, 0))
     early: Amounts = []
     all_ones, all_wires = [0.0] * 100, [0.0] * 100
     for row in simulation.rows():
-        ones: Amounts = [store.count(one) for store in space.stores]
-        wires = [n + store.count(zero) for n, store in zip(ones, space.stores, strict=True)]
+        ones: Amounts = [*simulation.compartment.by_place(one)]
+        zeros = simulation.compartment.by_place(zero)
+        wires = [n + m for n, m in zip(ones, zeros, strict=True)]
         tick = row["tick"]
         assert tick is not None
         if tick == 20:

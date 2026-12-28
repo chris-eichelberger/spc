@@ -15,7 +15,8 @@ from typing import TypedDict
 from spc import __version__
 from spc.config import ChannelSettings, Config, ConfigError, Region, read_text
 from spc.energy import ENERGY, energy_of
-from spc.engine import Compartment, LimitReached, Limits
+from spc.engine import Compartment, Engine, LimitReached, Limits
+from spc.fast import FastCompartment
 from spc.language import ParseError, parse_particle, parse_pattern, parse_program
 from spc.mass import Masses, labels
 from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver, fits
@@ -96,15 +97,7 @@ class Simulation:
             raise ConfigError(
                 f"{config.enzymes}: energy is a spring, so no enzyme can have its name"
             )
-        self.compartment = Compartment(
-            self.rules,
-            self._space(store),
-            random.Random(config.seed),
-            Limits(**config.limits.model_dump()),
-            masses,
-            conserve_energy=config.conserve_energy,
-            light=self._amount(config.light, "light"),
-        )
+        self.compartment = self._compartment(store, masses)
 
         known = {label for rule in self.rules.values() for label in labels(rule)}
         for i, infusion in enumerate(config.infuse):
@@ -150,6 +143,21 @@ class Simulation:
         for name in self.columns:
             if self.columns.count(name) > 1:
                 raise ConfigError(f"observe: {name!r} is the name of a built-in column")
+
+    def _compartment(self, store: Callable[[], Storage], masses: Masses | None) -> Engine:
+        config = self.config
+        space = self._space(store)
+        limits = Limits(**config.limits.model_dump())
+        light = self._amount(config.light, "light")
+        energy = config.conserve_energy
+        if config.engine == "fast":
+            return FastCompartment(
+                self.rules, space, config.seed, limits, masses, conserve_energy=energy, light=light
+            )
+        rng = random.Random(config.seed)
+        return Compartment(
+            self.rules, space, rng, limits, masses, conserve_energy=energy, light=light
+        )
 
     def _space(self, store: Callable[[], Storage]) -> Space:
         """Set up the places, and the regions that the configuration names."""
@@ -210,10 +218,7 @@ class Simulation:
         return Chances(found.pop("others"), found)
 
     def _within(self, region: str | None) -> Contents:
-        space = self.compartment.space
-        if region is None or not isinstance(space, Connected):
-            return self.store
-        return space.within(self.regions[region])
+        return self.store if region is None else self.compartment.within(self.regions[region])
 
     def _amount(self, amount: int | str, setting: str) -> int:
         """A number from the configuration, or the constant it names."""
@@ -250,11 +255,7 @@ class Simulation:
         yield self._row(Counter())
         recent: Counter[str] = Counter()
         while self.tick < self.config.ticks:
-            fired = Counter(
-                str((acting.children[0] if acting.head == BOUND else acting).head)
-                for acting, reaction in self.compartment.tick()
-                if reaction.kind == "react"
-            )
+            fired = self.compartment.advance()
             self.tick += 1
             recent += fired
             self.reactions += fired

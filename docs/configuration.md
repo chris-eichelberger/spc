@@ -34,6 +34,7 @@ A run is described by a JSON file, which names a file of enzymes written in the
 | `conserve_energy`, `light` | Optional. [Only light can add energy](#conserving-energy). |
 | `space` | Optional. [Places that keep their contents](#places-that-keep-their-contents), and how particles move between them. |
 | `limits` | Optional, described below. |
+| `engine` | Optional: `fast`, the default, or `reference`. See [below](#two-engines). |
 
 Unknown settings, wrong types and mistakes in particles or patterns are reported before the run starts.
 
@@ -287,3 +288,15 @@ and `summary.json` counts them under `searches_cut_short`.
 
 If a limit is reached partway through a tick, the final counts in `summary.json` include the part of that
 tick already applied. `series.csv` holds only complete ticks.
+
+## Two engines
+
+`"engine": "fast"` and `"engine": "reference"` run the same rules with the same chances. The reference is written to be read. The fast one is 2 to 90
+times as fast, and gains most where most enzymes find nothing to do. `--engine` on the command line overrides the setting.
+
+- The same seed gives different runs on each, as they draw their random numbers in a different order. So compare averages, not single runs.
+- To repeat a run saved before the fast engine existed, use `--engine reference` with the version of `spc` named in its `summary.json`.
+- The fast engine doesn't start a search that can't succeed or whose `chance` has already failed, so it may report fewer `searches_cut_short`.
+
+`tests/test_agreement.py` checks both against the exact chances of everything that could happen to a few particles, worked out separately from the
+language guide. `spikes/compare_engines.py` compares them on every program.

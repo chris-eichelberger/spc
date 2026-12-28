@@ -23,7 +23,7 @@ cells, and NAND against NOR, behave as derived. TSP still finds its answer with 
 times as long. There is [guidance](docs/configuration.md#how-big-a-place-should-be) on how big a place should be.
 
 **Next:** Phase 6, scale, is under way. The engine has been profiled, and a trial ran regions in parallel nearly 10 times as fast on 12 cores.
-Turning rules into Python code comes next. The phase also takes up Phase 5's open question about storage.
+There is now a fast engine, 2 to 90 times as fast, which agrees with the readable one and with exact chances. Running regions in parallel comes next. The phase also takes up Phase 5's open question about storage.
 
 ## 1. What the project was
 
@@ -172,7 +172,8 @@ src/spc/
   language.py    parser for .spc
   reactions.py   patterns, binding and expressions
   storage.py     what a place holds: the interface and its versions
-  engine.py      a compartment and its tick
+  engine.py      a compartment and its tick: the reference
+  fast.py        the same, much faster
   mass.py        what particles weigh
   energy.py      what holds energy
   space.py       how places connect, and how particles move
@@ -193,7 +194,7 @@ tests/
   per compartment).
 - **Standards are enforced.** Ruff checks for Pythonic style and mypy, in strict mode, for complete type
   hints. Both run as part of `uv run pytest`.
-- **Dependencies:** `pydantic` and `matplotlib`, and `numpy` when first needed; for development `pytest`,
+- **Dependencies:** `pydantic` and `matplotlib`, and `numpy`; for development `pytest`,
   `hypothesis`, `ruff`, `mypy`.
   All managed by `uv`, with `requires-python = ">=3.14"`.
 
@@ -203,7 +204,7 @@ Probabilistic storage remains a goal, for problems too large to hold exactly. Th
 be astronomically many, but the species *present* can never outnumber the particles, so exact storage goes
 further than the N! blow-up of the early rule-based version suggests.
 
-The engine only uses a small interface (add, remove, shuffle, count matches, total), so the
+The reference engine only uses a small interface (add, remove, shuffle, count matches, total), so the
 storage behind it can be swapped per run:
 
 | Version | Loses | Phase |
@@ -720,10 +721,9 @@ every particle may go anywhere.
 ### Phase 6: Scale
 Profiled first (2026-12-28), which changed the order. Steps, most useful first:
 
-1. *Turn rules into Python code* when a program is loaded, instead of interpreting them each time. The interpreter stays, as the reference that
-   compiled rules must match exactly.
-2. *Skip work that can't matter.* If an enzyme's only condition is a plain `chance`, draw it before searching. Pass over places where no enzyme is
-   ready, and move equal particles together.
+1. *Skip work that can't matter, and look up what has been worked out before (done).* This is the fast engine below. The interpreter stays, as the
+   reference it must agree with.
+2. *Turn rules into Python code* when a program is loaded. Now of little use, as each result is worked out only once.
 3. *Run regions of places in parallel,* in processes. The number of regions belongs in the configuration, with a seed for each, so that results don't
    depend on how many cores there are. Compare free-threaded Python 3.14 too, which needs a separate Python to be installed.
 
@@ -740,22 +740,41 @@ isn't needed yet.
 - *Skipping helps some.* A trial of step 2 made two cells 4.7 times as fast, and five others 1.7 to 2 times. The other nine changed by about 10%
   or less, up or down. The trial's results weren't checked, only its speed.
 
-**A trial with NumPy arrays** ([`spikes/arrays.py`](spikes/arrays.py)). Every kind of particle gets a number, and two arrays hold the kind and the place of each particle.
-Movement, and passing over enzymes that can't react, are then whole-array operations. The rest take turns one by one, and what a reaction makes
-is worked out once by the present interpreter, then looked up. On one core, in ms per tick:
+**The fast engine (built 2026-12-28)** ([`fast.py`](src/spc/fast.py)). Every kind of particle gets a number, and two NumPy arrays hold the kind and the
+place of each particle. Movement, and passing over enzymes that can't react, are then whole-array operations. The rest take turns one by one,
+and what a reaction makes is worked out once by the reference's own interpreter, then looked up. It does everything the reference does, and is
+now the default. On one core, over up to 400 ticks, in ms per tick:
 
-| Program | Particles | Engine | Arrays | Times as fast |
+| Program | Particles | Reference | Fast | Times as fast |
 |---|---:|---:|---:|---:|
-| `nand` | 3,000 | 27.6 | 5.8 | 4.7 |
-| | 48,000 | 447 | 106 | 4.2 |
-| `bz_waves` | 114,500 | 349 | 5.1 | 69 |
-| `tsp` | 4,100 | 8.8 | 2.7 | 3.3 |
-| | 65,600 | 196 | 55 | 3.6 |
+| `kinetics` | 2,000 | 11.7 | 0.14 | 86 |
+| `bz_waves` | 114,500 | 454 | 17 | 26 |
+| `predation` | 9,900 | 40 | 1.7 | 24 |
+| `nand_cofactor` | 3,200 | 20 | 1.3 | 16 |
+| `nand_nor` | 4,000 | 8.3 | 0.56 | 15 |
+| `fibonacci` | 2,700 | 3.5 | 0.29 | 12 |
+| `tsp_split` | 3,400 | 20 | 2.7 | 7.6 |
+| `nand` | 3,000 | 36 | 8.3 | 4.4 |
+| | 48,000 | 610 | 175 | 3.5 |
+| `tsp` | 3,300 | 9.0 | 2.1 | 4.3 |
+| | 52,700 | 337 | 143 | 2.4 |
 
-- *The chemistry is the same,* within chance, in all three programs.
-- *It gains most where most turns fail,* as in the BZ waves. In `nand` and `tsp` the turns taken one by one are what is left.
-- *It covers steps 1 and 2 at once,* so it would replace them. It has no `hold`, membranes, energy or limits yet.
+- The other six programs run 3 to 24 times as fast. It gains least where most turns must be taken, as in `nand` and `tsp`.
+- A trial first reported 69 times for `bz_waves`. That was over its calm opening ticks only.
 - Arrow was considered too, but its arrays are made to be read, not changed in every tick.
+- The fast engine keeps its own exact counts and ignores the [storage interface](#storage), so a capped sample would need its own version there.
+
+**Do the engines agree?** Neither was taken to be right. [`tests/exact.py`](tests/exact.py) is a third calculation, written from the language guide,
+that lists every order of turns and every choice for a few particles, so it can say which engine is wrong. It uses no code of theirs for matching,
+expressions, choosing or balancing. It does share the parser and what particles weigh.
+- *One tick:* 15 cases covering each feature, and 2,000 random programs, matched the exact chances on both engines. So did four ticks in a row, and crossing
+  nested membranes and channels.
+- *Whole programs:* all 15 agree within chance. Fibonacci seemed to differ by 3 standard errors in 400 runs, but not in 3,000 new ones.
+- *The fast engine was wrong once.* It crashed on an enzyme that holds its particles and has a `consume one`. Fixed.
+- *Both were wrong once, in the same way.* When an enzyme gave up at `limits.tries`, equal enzymes in its place were denied a turn, as if they must fail
+  too. But another might have been luckier. Where 3 enzymes with 1 try each should react 58% of the time, they did 24%. Fixed in both. No program reaches
+  this limit, so no result changes.
+- *The check can fail.* Put back the bias described below, or count kinds instead of particles, and it is noticed.
 
 **First evidence for separability** ([`spikes/strips.py`](spikes/strips.py)). The BZ sheet was cut into strips, one per process, on a computer with 12 cores. Each
 strip sends its neighbours only the particles that cross, and nothing else is shared.
@@ -787,7 +806,7 @@ answer.
    choice fitted but its `when` was false, they all picked it again and all failed. Each was then made to start from a
    random particle in its place, and TSP settled about four times sooner. That was only half right. Going round from one start for every
    pattern still favoured some particles, so enzymes that failed often repeated each other. Since 2026-12-28 each pattern picks evenly from all that is
-   free, as the language guide says. TSP settles in 28 ticks instead of 33, and no other program changed measurably. The NumPy trial below exposed it.
+   free, as the language guide says. TSP settles in 28 ticks instead of 33, and no other program changed measurably. A trial of the fast engine exposed it.
 3. *Meeting (inherent).* The last sum and its two answers must land in one of V places together, which takes
    about V² ticks. Fibonacci(5) with 100 queries settles in about 39, 83, 308 and 1,208 ticks with 3, 5, 10 and 20
    places: close to 3V². The number of queries hardly matters: 200 in 10 places take 284, and 300 in 5

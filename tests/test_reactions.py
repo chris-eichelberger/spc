@@ -297,7 +297,7 @@ def test_searching_stops_at_the_limit() -> None:
     place = Place([Protein("n", 2 * i) for i in range(100)], tries=500)  # no match exists
     for _ in range(3):
         assert activate(rules, enzyme, place, random.Random(0)) is None
-    assert place.cut_short == {"add": 1}  # equal enzymes don't repeat the search
+    assert place.cut_short == {"add": 3}  # each looks for itself, as it might be luckier
     assert len(place.free()) == 100
     small = Place([Protein("n", 2 * i) for i in range(5)], tries=500)
     assert activate(rules, enzyme, small, random.Random(0)) is None

@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import cast
 
@@ -10,7 +11,8 @@ import pytest
 
 from spc.cli import main
 from spc.config import ConfigError, parse_config
-from spc.engine import Compartment, Event
+from spc.engine import Compartment
+from spc.fast import FastCompartment
 from spc.runner import Simulation, load, new_folder, run_to_folder
 from spc.storage import ExactCounts, Storage
 
@@ -114,7 +116,7 @@ def test_seeds() -> None:
     assert list(chosen.rows()) == list(simulation(seed=chosen.config.seed).rows())
 
 
-def test_the_engine_uses_only_the_storage_interface(tmp_path: Path) -> None:
+def test_the_reference_uses_only_the_storage_interface(tmp_path: Path) -> None:
     allowed = {name for base in Storage.__mro__ for name in vars(base) if not name.startswith("_")}
 
     class Strict:
@@ -131,7 +133,7 @@ def test_the_engine_uses_only_the_storage_interface(tmp_path: Path) -> None:
         return cast(Storage, Strict())
 
     path = ROOT / "programs/fibonacci.json"
-    config = parse_config(path.read_text()).model_copy(update={"ticks": 50})
+    config = parse_config(path.read_text()).model_copy(update={"ticks": 50, "engine": "reference"})
     source = path.with_suffix(".spc").read_text()
     summary = run_to_folder(Simulation(config, source, strict), tmp_path)
     assert summary["stopped"] == "finished"
@@ -243,20 +245,28 @@ def test_searches_cut_short_are_reported(
         assert ("gave up looking after 50 tries" in capsys.readouterr().err) == bool(expected)
 
 
+@pytest.mark.parametrize(
+    ("name", "engine"), [("fast", FastCompartment), ("reference", Compartment)]
+)
 def test_interrupting_keeps_results(
-    config_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    name: str,
+    engine: type[Compartment | FastCompartment],
+    config_file: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = Compartment.tick
+    original = engine.advance
     calls = []
 
-    def tick(self: Compartment) -> list[Event]:
+    def advance(self: Compartment | FastCompartment) -> Counter[str]:
         calls.append(1)
         if len(calls) == 4:
             raise KeyboardInterrupt
-        return original(self)
+        return original(self)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(Compartment, "tick", tick)
-    assert main(["run", str(config_file), "--out", str(tmp_path / "out")]) == 130
+    monkeypatch.setattr(engine, "advance", advance)
+    out = str(tmp_path / "out")
+    assert main(["run", str(config_file), "--engine", name, "--out", out]) == 130
     folder = tmp_path / "out/bump-001"
     assert [r["tick"] for r in read_series(folder)] == [0, 1, 2, 3]
     assert json.loads((folder / "summary.json").read_text())["stopped"] == "interrupted"

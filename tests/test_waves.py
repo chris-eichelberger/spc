@@ -13,7 +13,6 @@ import pytest
 from spc.config import parse_config
 from spc.language import parse_particle
 from spc.runner import load
-from spc.space import Connected
 
 PROGRAM = Path(__file__).parent.parent / "programs/bz_waves.json"
 WIDTH, MIDDLE = 60, 29.5
@@ -30,10 +29,8 @@ def sheets(job: tuple[int, int, int, int]) -> list[Sheet]:
     data["constants"]["trigger"] = trigger
     data["space"]["moves_per_1000"]["others"] = moves
     simulation = load(PROGRAM, parse_config(json.dumps(data)))
-    space = simulation.compartment.space
-    assert isinstance(space, Connected)
     lit = parse_particle("cerium(4)").__eq__
-    return [[store.count(lit) for store in space.stores] for _ in simulation.rows()]
+    return [simulation.compartment.by_place(lit) for _ in simulation.rows()]
 
 
 def distance(place: int) -> float:

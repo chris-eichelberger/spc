@@ -13,7 +13,7 @@ from matplotlib.figure import Figure
 from spc.config import parse_config
 from spc.language import parse_particle
 from spc.runner import load
-from spc.space import Connected
+from spc.space import Layout
 
 PROGRAM = Path(__file__).parent.parent / "programs/bz_waves.json"
 TICKS = (0, 40, 80, 120, 160, 200, 240)
@@ -22,16 +22,17 @@ TICKS = (0, 40, 80, 120, 160, 200, 240)
 def main(picture: str = "runs/bz_waves.png", seed: str = "2") -> None:
     config = parse_config(PROGRAM.read_text()).model_copy(update={"seed": int(seed)})
     simulation = load(PROGRAM, config)
-    space = simulation.compartment.space
-    assert isinstance(space, Connected)
-    x, y, _ = zip(*map(space.layout.position, range(space.places)), strict=True)
+    assert config.space is not None
+    assert config.space.width is not None
+    layout = Layout(config.space.width, config.places // config.space.width)
+    x, y, _ = zip(*map(layout.position, range(layout.places)), strict=True)
     changed = parse_particle("cerium(4)").__eq__
     figure = Figure(figsize=(14, 2.3), layout="constrained")
     maps = iter(figure.subplots(1, len(TICKS)))
     for row in simulation.rows():
         if row["tick"] in TICKS:
             axes = next(maps)
-            amounts = [store.count(changed) for store in space.stores]
+            amounts = simulation.compartment.by_place(changed)
             axes.scatter(x, y, c=amounts, s=4.5, marker="h", cmap="viridis", vmin=0, vmax=12)
             axes.set_title(f"tick {row['tick']}", fontsize=9)
             axes.set_aspect("equal")

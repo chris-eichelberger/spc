@@ -66,6 +66,9 @@ def build_parser() -> argparse.ArgumentParser:
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument("config", type=Path, help="configuration file, such as programs/nand.json")
     shared.add_argument("--seed", type=_whole_number, help="use this seed instead of the file's")
+    shared.add_argument(
+        "--engine", choices=("fast", "reference"), help="which engine to use (fast)"
+    )
     shared.add_argument("--ticks", type=_whole_number, help="run for this long instead")
     shared.add_argument(
         "--set", type=_setting, action="append", default=[], metavar="NAME=VALUE",
@@ -115,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _load_config(args: argparse.Namespace) -> Config:
     config = parse_config(read_text(args.config))
-    changes = {"seed": args.seed, "ticks": args.ticks}
+    changes = {"seed": args.seed, "ticks": args.ticks, "engine": args.engine}
     config = config.model_copy(update={k: v for k, v in changes.items() if v is not None})
     for name, value in args.set:
         config = with_setting(config, name, value)
