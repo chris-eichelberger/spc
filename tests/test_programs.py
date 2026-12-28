@@ -20,9 +20,7 @@ ROOT = Path(__file__).parent.parent
 PROGRAMS = sorted((ROOT / "programs").glob("*.spc"))
 CONSTANTS = {
     "all_cities": 15, "w_numerator": 2, "w_denominator": 100,
-    "edible_grass_level": 30, "food_value_of_grass": 30, "sheep_dmr": 1, "wolf_dmr": 1,
-    "initial_sheep_energy": 4, "initial_wolf_energy": 20, "reproduction_chance_sheep": 100,
-    "reproduction_chance_wolf": 100, "hunting_chance_wolf": 100,
+    "breeding_chance_wolf": 100,
     "bind": 500, "react": 20, "release": 30,
 }  # fmt: skip
 
@@ -65,7 +63,7 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
         assert parse_program(format_program(rules)) == rules
     assert counts == {
         "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
-        "nand_cofactor": 1, "oscillator": 1, "predation": 9, "tsp": 3,
+        "nand_cofactor": 1, "oscillator": 1, "predation": 4, "tsp": 3,
     }  # fmt: skip
 
 
@@ -206,42 +204,29 @@ def test_tsp_run_uses_the_right_distances() -> None:
 @pytest.mark.parametrize(
     ("enzyme", "particles", "emitted"),
     [
-        (
-            "grass_grows",
-            ["energy(1)", "grass(energy(29))"],
-            ["energy(0)", "grass(energy(30))"],
-        ),
-        ("grass_grows", ["energy(0)", "grass(energy(29))"], None),
-        ("grass_grows", ["energy(1)", "grass(energy(30))"], None),
-        (
-            "sheep_graze",
-            ["grass(energy(30))", "sheep(energy(4))"],
-            ["grass(energy(0))", "sheep(energy(33))"],
-        ),
-        ("sheep_graze", ["grass(energy(29))", "sheep(energy(4))"], None),
-        (
-            "sheep_reproduce",
-            ["sheep(energy(4))", "sheep(energy(9))"],
-            ["sheep(energy(1))", "sheep(energy(4))", "sheep(energy(6))"],
-        ),
-        ("sheep_reproduce", ["sheep(energy(2))", "sheep(energy(9))"], None),
-        ("sheep_die", ["sheep(energy(0))"], []),
-        ("sheep_die", ["sheep(energy(1))"], None),
-        ("sheep_live", ["sheep(energy(4))"], ["sheep(energy(3))"]),
-        ("wolf_prey", ["sheep(energy(4))", "wolf(energy(20))"], ["wolf(energy(23))"]),
-        (
-            "wolf_reproduce",
-            ["wolf(energy(20))", "wolf(energy(20))"],
-            ["wolf(energy(20))", "wolf(energy(9))", "wolf(energy(9))"],
-        ),
-        ("wolf_die", ["wolf(energy(0))"], []),
-        ("wolf_live", ["wolf(energy(20))"], ["wolf(energy(19))"]),
-        ("wolf_live", ["wolf(energy(0))"], None),
+        ("grass_grows", ["energy(1)", "soil(energy(0))"], ["energy(0)", "soil(energy(1))"]),
+        ("grass_grows", ["energy(1)", "soil(energy(2))"], ["energy(0)", "grass(energy(3))"]),
+        ("grass_grows", ["energy(0)", "soil(energy(2))"], None),
+        ("grass_grows", ["energy(1)", "grass(energy(3))"], None),
+        ("sheep_breeds", ["grass(energy(3))", "sheep(energy(2))"], ["sheep(energy(2))"] * 2),
+        ("sheep_breeds", ["sheep(energy(2))", "soil(energy(2))"], None),
+        ("wolf_hunts", ["sheep(energy(2))", "wolf(energy(1))"], ["wolf(energy(1))"] * 2),
+        ("wolf_dies", ["wolf(energy(1))"], ["soil(energy(0))"]),
     ],
 )
 def test_predation(enzyme: str, particles: list[str], emitted: list[str] | None) -> None:
     expected = None if emitted is None else (particles, emitted)
     assert attempt(load("predation"), f"{enzyme}()", *particles) == expected
+
+
+def test_a_kill_can_leave_only_remains() -> None:
+    found = react(
+        load("predation", breeding_chance_wolf=0),
+        "wolf_hunts()",
+        "sheep(energy(2))",
+        "wolf(energy(1))",
+    )
+    assert found[1] == ["soil(energy(0))", "wolf(energy(1))"]
 
 
 def test_oscillator_is_harmonic() -> None:

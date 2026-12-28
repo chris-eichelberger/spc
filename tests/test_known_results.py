@@ -5,6 +5,7 @@ import itertools
 import math
 import random
 import statistics
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -119,22 +120,6 @@ def test_tsp_ends_with_only_the_shortest_round_trip() -> None:
                 assert sorted(stops) == sorted(cities)
 
 
-def predation(seed: int) -> list[dict[str, int]]:
-    return counts(simulate("predation", seed=seed, observe_every=10))
-
-
-def test_wolves_and_sheep_live_together() -> None:
-    with ProcessPoolExecutor(WORKERS) as pool:
-        for rows in pool.map(predation, range(8)):
-            assert min(row["sheep"] for row in rows) >= 10
-            assert min(row["wolves"] for row in rows) >= 10
-            # A boom in sheep feeds one in wolves.
-            sheep_peak, wolf_peak = (
-                max(rows, key=lambda row: row[name])["tick"] for name in ("sheep", "wolves")
-            )
-            assert sheep_peak < wolf_peak
-
-
 def share_of(copies: int, places: int, most: int = 60) -> list[float]:
     """The chance that a place holds 0, 1, 2... of these, as each lands in one at random."""
     return [
@@ -150,6 +135,96 @@ def expected_speed(enzyme: int, substrate: int, places: int) -> float:
         for e, p in enumerate(share_of(enzyme, places))
         for s, q in enumerate(share_of(substrate, places))
     )
+
+
+def scarcest(*amounts: float) -> float:
+    """Reactions in a tick in predation's 2,000 places. In each, whichever is scarcest decides."""
+    per_place = [n / 2000 for n in amounts]
+    total = 0.0
+    few = [0.0] * len(per_place)  # the chance of having fewer than k of each
+    for k in range(1, 12):
+        few = [
+            f + math.exp(-x) * x ** (k - 1) / math.factorial(k - 1)
+            for f, x in zip(few, per_place, strict=True)
+        ]
+        total += math.prod(1 - f for f in few)
+    return 2000 * total
+
+
+def expected_predation(ticks: int) -> list[tuple[float, float]]:
+    """Average sheep and wolves at every tick, worked out from the rules and nothing else."""
+    sheep, wolves, grass, soil = 700.0, 200.0, 4000.0, [0.0, 0.0, 0.0]
+    rows = [(sheep, wolves)]
+    for _ in range(ticks):
+        births = scarcest(92, sheep, grass)
+        kills = scarcest(800, sheep, wolves)
+        deaths = scarcest(80, wolves)
+        # Nearly every spring is wound, and only some soil finds an enzyme to help it grow.
+        grown = scarcest(2000, 2000, sum(soil)) / sum(soil) if sum(soil) else 0
+        steps = [grown * amount for amount in soil]
+        sheep += births - kills
+        wolves += kills / 2 - deaths
+        grass += steps[2] - births
+        soil[0] += kills / 2 + deaths - steps[0]
+        soil[1] += steps[0] - steps[1]
+        soil[2] += steps[1] - steps[2]
+        rows.append((sheep, wolves))
+    return rows
+
+
+def predation(seed: int) -> list[dict[str, int]]:
+    return counts(simulate("predation", seed=seed, ticks=600))
+
+
+@pytest.fixture(scope="module")
+def predation_runs() -> list[list[dict[str, int]]]:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        return list(pool.map(predation, range(12)))
+
+
+def test_predation_rates_follow_the_law_of_mass_action(
+    predation_runs: list[list[dict[str, int]]],
+) -> None:
+    """The basis of the Lotka-Volterra equations.
+
+    An animal can take part in one reaction in a tick, so enzymes sometimes want the same one. That
+    makes each reaction a few per cent slower than it would be alone.
+    """
+    enzymes = {
+        "sheep_breeds": (92, ["sheep", "grass"]),
+        "wolf_hunts": (800, ["sheep", "wolves"]),
+        "wolf_dies": (80, ["wolves"]),
+    }
+    for name, (copies, eaten) in enzymes.items():
+        found = expected = 0.0
+        for rows in predation_runs:
+            for before, after in itertools.islice(itertools.pairwise(rows), 0, None, 10):
+                found += after[f"{name} reactions"]
+                expected += scarcest(copies, *(before[thing] for thing in eaten))
+        assert 0.93 < found / expected < 1.01
+
+
+def lag(first: Sequence[float], second: Sequence[float]) -> int:
+    """How many ticks later the second series does what the first did."""
+    return max(
+        range(120), key=lambda n: statistics.correlation(first[: len(first) - n], second[n:])
+    )
+
+
+def test_wolves_and_sheep_cycle_as_predicted(predation_runs: list[list[dict[str, int]]]) -> None:
+    predicted = expected_predation(600)
+    for t in range(0, 201, 20):  # later, chance has moved the runs out of step
+        for name, expected in zip(("sheep", "wolves"), predicted[t], strict=True):
+            found = statistics.mean(rows[t][name] for rows in predation_runs)
+            assert found == pytest.approx(expected, rel=0.1)
+    predicted_lag = lag(*zip(*predicted, strict=True))
+    assert 40 < predicted_lag < 55  # about a quarter of a cycle of 194 ticks
+    for rows in predation_runs:
+        sheep, wolves = ([row[name] for row in rows] for name in ("sheep", "wolves"))
+        # They go on swinging, and wolves follow sheep by about a quarter of a cycle.
+        for part in (sheep[300:], wolves[300:]):
+            assert max(part) > 1.4 * min(part) > 0
+        assert lag(sheep, wolves) == pytest.approx(predicted_lag, abs=12)
 
 
 @pytest.mark.parametrize(("light", "springs"), [(300, 300), (50, 1000), (1000, 50)])

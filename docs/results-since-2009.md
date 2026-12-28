@@ -160,24 +160,24 @@ uv run spc sweep programs/tsp.json --runs 60 --plot
 balance, but **both species had died out.** The log lists every birth and death, and they add up to no sheep at tick 434 and no
 wolves at tick 1832, the very ticks at which each count stuck at 7.
 
-**Now:** wolves and sheep live together. In 20 runs of 1,200 ticks neither died out. The sheep boom first, then the wolves
-increase over about 500 ticks, and both level off. The fewest seen were 58 sheep and 21 wolves, and after tick 600 never under 139
-wolves. By the end wolves outnumber sheep, about 210 to 130, which is not like nature.
+**Now:** wolves and sheep rise and fall in turn, as the Lotka-Volterra equations describe, and the wolves follow the sheep by about
+a quarter of a cycle. A cycle takes about 195 ticks; the rules imply 194. In 20 runs of 3,000 ticks, about 15 cycles, neither
+species died out. The fewest seen were 54 sheep and 21 wolves.
 
-**Verdict:** the 2009 run shows a collapse, not a balance. Four things changed:
-- *Plenty of enzymes.* With 10 of each, only a fixed number of animals can act per tick, however many there are. Now
-  each animal has a steady chance of eating or ageing.
-- *Less hunting.* At the 2009 chance of 25%, the corrected program lost every wolf within 300 ticks in 20 of 20
-  runs, before energy was conserved. It now uses 10%.
-- *Energy must come from somewhere.* In 2009 grass grew from nothing, and a wolf gained 20 units whatever its sheep held.
-  Now light feeds the grass, and a wolf gets what the sheep had. A lamb is born with 30 units, not 4, because
-  tiny lambs made poor meals and the wolves starved.
-- *An animal with no energy can only die.* In 2009 it could also go on living, still at zero.
+**Verdict:** the 2009 run shows a collapse, not a balance. Tuning could keep both species alive, but only at steady numbers, so
+the rules were replaced:
+- *Sheep and wolves breed by eating.* In 2009 two of a kind had to meet, so a small group could hardly grow.
+- *Rates follow numbers.* With 10 of each enzyme, a fixed number of animals could act per tick, however many there were.
+  Now there are 2,000 places, so animals are sparse and each has much the same chance of eating or being eaten.
+- *Grass is plentiful,* so sheep are held back by wolves, not by food.
+- *Nothing comes from nothing.* In 2009 grass grew from nothing, and a wolf gained 20 units whatever its sheep held. Now
+  bodies are reused, and all energy comes from light.
 
-These settings were chosen so that both survive. That they can is a result; that they do is not a prediction.
+The amounts were chosen to give cycles. Their length, their averages and the wolves' delay then follow from the rules.
 
 ```bash
-uv run spc sweep programs/predation.json --ticks 1200 --plot
+uv run spc run programs/predation.json
+uv run spc plot runs/predation-001 --show sheep --show wolves
 ```
 
 ## Oscillator

@@ -15,7 +15,7 @@ been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and
 **Next:** Phase 4, conservation of mass and energy. Its first step is done: an enzyme can now stay bound to its
 substrate. Mass is defined, a fixed amount per element, and a run
 can be made to conserve it. NAND, Fibonacci, TSP and predation now do. Energy is built
-too, as tension in springs that reactions spend and light rewinds, and predation runs on it. What is left of Phase 4 is
+too, as tension in springs that reactions spend and light rewinds, and predation runs on it, now with Lotka-Volterra cycles. What is left of Phase 4 is
 the written recommendation: when a program should conserve, and whether computing should cost energy.
 
 ## 1. What the project was
@@ -259,7 +259,7 @@ right. More cities would use the same enzymes.
 
 **Predation (done):** wolves and sheep live together. The sheep peak first, the wolves about 50 to 250 ticks later,
 and then they keep swinging. None of 20 runs died out within 1,200 ticks. The fewest seen were 36 sheep and 13 wolves,
-so a much longer run could still lose the wolves by chance. (Phase 4 has since changed its energy and settings.)
+so a much longer run could still lose the wolves by chance. (Phase 4 has since replaced these rules.)
 - *Enzymes must be plentiful.* With 10 of each, as in 2009, a fixed number of animals can eat, age or die per
   tick, however many there are. With 200 of most, two per place, each animal has a steady chance of acting.
 - *Hunting sets the risk.* The 2009 chance of 25% leaves few sheep after the first crash. In 12 of 12 trials it killed
@@ -423,62 +423,58 @@ the long run a system can spend no more than its light supplies.
 (Averages over 1,200 ticks: 4 runs for grass, 12 for hunting.) Everything else already balanced, once each unit of `_dmr` was
 counted as heat.
 
-*Predation with energy.* Only two rules changed in substance, and the language needed nothing new:
+*Predation with energy: a steady state, not cycles.* With those fixes, and lambs born with 30 units rather than 4 so that they made
+better meals, both species survived 20 of 20 runs. But they settled at about 130 sheep and 210 wolves. Real predators and prey
+rise and fall in turn, as the Lotka-Volterra equations describe. Each rate there grows with the numbers of those taking part, so
+I measured how each rate really varied, in 16 runs:
 
-```text
-enzyme grass_grows():
-  consume  grass(energy(e))  energy(1)
-  when     e < $edible_grass_level
-  emit     grass(energy(e + 1))  energy(0)
+| | Lotka-Volterra | Measured |
+|---|---|---|
+| Sheep eating | sheep | sheep^-0.06: the same total however many sheep |
+| Sheep births | sheep | sheep^0.46 |
+| Kills | sheep x wolves | sheep^0.70 x wolves^0.86 |
+| Wolf births | sheep x wolves | sheep^0.46 x wolves^1.69 |
+| Wolf deaths | wolves | wolves^1.21 x sheep^-0.37 |
 
-enzyme wolf_prey():
-  consume  wolf(energy(e))  sheep(energy(food))
-  when     chance($hunting_chance_wolf, 100)
-  emit     wolf(energy(e + food - $wolf_dmr))
-```
+- *Sheep ate all the grass that light could grow.* So they shared a fixed supply, and could never boom when wolves were few.
+- *Breeding took two parents,* so wolf births depended on wolves meeting more than on sheep caught.
+- *The places were crowded.* With 2 of each enzyme and several animals per place, the enzymes were the scarce part, so
+  a tick handled much the same number of animals however many there were.
 
-The others only write `sheep(energy(e))` where they had `sheep(e)`.
+No setting cures the first two, as they are in the rules.
 
-*First trial.* A throwaway version ran these rules with the old settings, mass conserved and light as an enzyme. It
-started with 3,000 carriers, all wound, and 5,000 spares. Every reaction was checked, and only light added energy. Five
-runs each (four for before), of 1,200 ticks, with averages taken after tick 300:
+*Lotka's reactions.* Lotka first wrote his model as chemistry, which is what this engine does. So predation is now
+grass + sheep -> 2 sheep; sheep + wolf -> 2 wolves, or 1 wolf and soil, equally often; wolf -> soil. Light turns soil back into
+grass. Bodies are reused, so mass balances without spares, and each step holds less energy: grass 3, sheep 2, wolf 1. There is
+plenty of grass, and 2,000 places keep the animals sparse.
 
-| | Energy in per tick | Sheep | Wolves | Fewest wolves in any run |
-|---|---:|---:|---:|---:|
-| Before | 247 from nothing, and 44 more from hunting | 243 | 140 | 20 |
-| Light 150 | 150 | 226 | 10 | 3 |
-| Light 300 | 263 | 878 | 15 | 4 |
-| Light 600 | 263 | 905 | 14 | 2 |
+*Theory and practice.* In each place, whichever is scarcest of enzyme, sheep, wolves or grass sets the number of reactions. Applying
+that tick by tick gives the average behaviour, with nothing fitted:
 
-- *Energy sets the limits, as it should.* At 150, light is scarce and all of it is used. At 300 and 600 the same
-  amount is used, so something else limits growth, probably how often `grass_grows` finds grass that isn't full.
-- *Too few wolves.* A low of 2 to 4 means they would often die out.
+| | Derived | Measured, 16 runs of 1,000 ticks |
+|---|---:|---:|
+| Average sheep, wolves | 552, 250 | 549, 254 |
+| Length of a cycle | 194 ticks | about 195 |
+| Wolves behind sheep | 49 ticks | 40 to 50 ticks |
 
-*Retuned.* One constant fixes it: a lamb is born with 30 units, not 4 (`initial_sheep_energy`), taken from its parents
-as before. With light 300 and 1,000 carriers, both species survived all of 20 fresh runs of 1,200 ticks. They averaged
-216 sheep and 165 wolves. The fewest in any run were 66 sheep and 20 wolves, and after tick 600 never under 126 wolves.
-- *Why the wolves ran short.* The typical sheep caught was a newborn with 4 units. Each birth costs the parents 2 units of heat
-  however small the lamb, so fast breeding also wasted energy. With lambs of 30 the typical catch holds 14.
-- *What didn't work.* A higher breeding chance for wolves helped for 500 ticks but not for 1,200. Neither did less light,
-  smaller meals of grass, or wolves that stop hunting when full: they lose the reserves that carry them through lean
-  times. Slower-breeding sheep fed the wolves well, but could be hunted to extinction.
-- *It is sensitive to hunting.* At 10% both do well. In 4 runs each (with wolves breeding at 50%), 8% let the wolves fall to 2,
-  and 13% could wipe out the sheep. Lambs of 40 were too large: sheep fell to 1 in one run.
-
-*In the real engine*, 20 more runs with fresh seeds agree with the trial. Both species survived them all, averaging 207 sheep
-and 159 wolves. The fewest were 58 sheep and 21 wolves, and after tick 600 never under 139 wolves. The sheep boom, the wolves
-then increase over about 500 ticks, and both level off. Light added 236 units per tick and 233 were lost as heat; the
-difference is what the animals and springs still held.
-- *Not like nature:* by the end wolves outnumber sheep, about 210 to 130.
-- These settings were found by trial. They show that the species can live together, not that theory predicts it.
+Reactions run 2 to 4% slower than derived, because an animal can take part in only one per tick and two enzymes sometimes want the
+same one.
+- *Every run keeps cycling,* and both species survived 20 of 20 runs of 3,000 ticks. The fewest were 54 sheep and 21 wolves.
+- *The size of the swings wanders,* from about 400 to 700 sheep in calm spells to between 54 and 2,066 in the wildest run. In
+  Lotka-Volterra nothing pulls a swing back to a set size, so chance moves it, and in a small enough population
+  or a long enough run a species will die out. The rules alone would slowly damp the swings, by about 1.5% a cycle.
+- *What was given up.* Animals no longer store energy, age or starve one by one. A wolf has a fixed chance of dying, as in the
+  equations, and a kill that feeds no pup is what the living pack burns. Hunger could be put back, but it adds delays that
+  the equations don't have.
+- *What was chosen.* The amounts of each enzyme were chosen to put the balance near 2 sheep to a wolf, with cycles of some hundreds of ticks.
 
 *What is tested:* random programs, with and without mass conserved, always end with start + light - heat, and only light
 ever adds energy. The light absorbed in a tick matches theory: in each place, the packets or the slack springs decide,
 whichever are scarcer.
 
 *Limits:*
-- A real spring breaks if wound too far, and a real protein holds little. Here n may be any 64-bit number; a wolf held up
-  to 529. That is fair for a wolf, which stands for a whole animal, but not for one protein. A rule can set its own limit.
+- A real spring breaks if wound too far, and a real protein holds little. Here n may be any 64-bit number, so a rule must
+  set its own limit.
 - Spending is one-way. Real reactions also run backwards, at rates that depend on their energies. Tension gives each
   particle the energy that would need, so it could be added later.
 - Computing stays free: NAND and the others change plain integers without spending anything. Real cells pay to switch a

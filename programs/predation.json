@@ -1,46 +1,31 @@
 {
   "enzymes": "predation.spc",
   "seed": 1,
-  "ticks": 600,
-  "places": 100,
+  "ticks": 1000,
+  "places": 2000,
   "conserve_mass": true,
   "conserve_energy": true,
   "light": "$light",
   "constants": {
-    "light": 300,
-    "carriers": 1000,
-    "spare": 3000,
-    "edible_grass_level": 30,
-    "food_value_of_grass": 30,
-    "initial_sheep_energy": 30,
-    "sheep_dmr": 1,
-    "reproduction_chance_sheep": 80,
-    "initial_wolf_energy": 20,
-    "wolf_dmr": 1,
-    "reproduction_chance_wolf": 15,
-    "hunting_chance_wolf": 10
+    "light": 400,
+    "breeding_chance_wolf": 50,
+    "sheep_breeds": 92,
+    "wolf_hunts": 800,
+    "wolf_dies": 80
   },
   "infuse": [
-    { "copies": "$carriers", "particles": ["energy(1)"] },
-    { "copies": "$spare", "particles": ["spare()"] },
-    { "copies": 300, "particles": ["grass(energy(30))"] },
-    { "copies": 200, "particles": ["sheep(energy(4))"] },
-    { "copies": 50, "particles": ["wolf(energy(20))"] },
-    { "copies": 600, "particles": ["grass_grows()"] },
-    {
-      "copies": 200,
-      "particles": [
-        "sheep_graze()", "sheep_reproduce()", "sheep_die()", "sheep_live()",
-        "wolf_prey()", "wolf_reproduce()", "wolf_die()", "wolf_live()"
-      ]
-    }
+    { "copies": 4000, "particles": ["grass(energy(3))"] },
+    { "copies": 700, "particles": ["sheep(energy(2))"] },
+    { "copies": 200, "particles": ["wolf(energy(1))"] },
+    { "copies": 2000, "particles": ["energy(1)", "grass_grows()"] },
+    { "copies": "$sheep_breeds", "particles": ["sheep_breeds()"] },
+    { "copies": "$wolf_hunts", "particles": ["wolf_hunts()"] },
+    { "copies": "$wolf_dies", "particles": ["wolf_dies()"] }
   ],
   "observe": [
     { "name": "sheep", "count": "sheep(_)" },
     { "name": "wolves", "count": "wolf(_)" },
-    { "name": "grass energy", "sum": "grass(energy(e))" },
-    { "name": "sheep energy", "sum": "sheep(energy(e))" },
-    { "name": "wolf energy", "sum": "wolf(energy(e))" },
-    { "name": "spare parts", "count": "spare()" }
+    { "name": "grass", "count": "grass(_)" },
+    { "name": "soil", "count": "soil(_)" }
   ]
 }

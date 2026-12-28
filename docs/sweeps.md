@@ -50,7 +50,7 @@ uv run spc run runs/nand_cofactor-sweep-001/config.json --seed 42 --set cofactor
   say where one run may fall, use `spread`, `smallest` and `largest`.
 - **Expect some misses.** About 1 range in 20 won't hold the true average. Neighbouring ticks come from the same
   runs, so they tend to miss together.
-- **An average can hide what every run does.** Runs that swing out of step, as separate oscillators do, average to a
+- **An average can hide what every run does.** Runs that swing out of step, as in predation, average to a
   gentler swing than any of them has.
 - **It assumes the average is roughly bell-shaped.** That is doubtful with few runs when most give the same
   value and a few are very different. Look at `runs.csv` in that case.
