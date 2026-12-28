@@ -18,7 +18,7 @@ and predation conserves energy and gives Lotka-Volterra cycles. The [recommendat
 says when to use each.
 
 **Next:** Phase 5, space, is under way. Places can keep their contents, on a line, in hexagons or in stacked layers, and particles diffuse between
-them as theory predicts. Membranes and channels come next.
+them as theory predicts. Membranes let only some of them through. Channels come next.
 
 ## 1. What the project was
 
@@ -544,7 +544,7 @@ mass (finding 5). If each particle moves independently, more leave the fuller si
 there. The average flow is the same as diffusion down a gradient, and nothing is created or lost. Giving
 each connection the same chance in both directions makes the resting state uniform, whatever the layout.
 
-**Steps** (1 and 3 are done, and movement per species from 2)
+**Steps** (1 and 3 are done, and 2 except for channels)
 1. Places that persist, with connections laid out as a line, a sheet, stacked layers, or all to all. All to all must reproduce
    today's results, so every current program and test carries over.
 2. Movement per species, then membranes, then channels.
@@ -582,6 +582,21 @@ each connection the same chance in both directions makes the resting state unifo
   Speed is the diffusion constant, in places per tick. Even the fastest movement falls short of well mixed, as an A
   that comes back is still near the same B. When a meeting succeeds only one time in ten, movement has time to mix them, and
   both come within 5%.
+
+**Membranes (done).** A membrane is the boundary around a region, with a chance of passing for each label
+([docs/configuration.md](docs/configuration.md#membranes)). It has no thickness, but a region one place thick with a membrane around it
+can stand for one that has, and that holds proteins of its own.
+- *It never pumps.* The chance is the same both ways, so what can pass ends up equally spread. Crossing follows exactly from the
+  chances, including through one membrane inside another.
+- *A cell can still collect things* (`programs/cell.json`). Glucose drifts in, and hexokinase inside turns it into a form that can't
+  leave, as in real cells. The glucose left, out of 300, against values derived from the rules, in 240 runs:
+
+| Tick | 100 | 300 | 500 | 1,000 | 1,500 |
+|---|---:|---:|---:|---:|---:|
+| Derived | 192.1 | 96.2 | 48.1 | 8.5 | 1.5 |
+| Measured | 192.7 | 97.5 | 49.3 | 8.5 | 1.5 |
+
+  The small gap in the middle is real, about 1 in 300. The derivation treats the contents of each place as independent.
 
 **Why hexagons and stacked layers (decided).** Particles in a cell spread equally in all directions, but on a grid they favour
 its axes. I grew a patch from one point, with slow movement (0.01) and 10% growth per tick, and compared its longest and shortest

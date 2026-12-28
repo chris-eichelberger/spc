@@ -1,0 +1,26 @@
+{
+  "enzymes": "cell.spc",
+  "seed": 1,
+  "ticks": 1500,
+  "places": 144,
+  "conserve_mass": true,
+  "space": {
+    "layout": "hexagons",
+    "width": 12,
+    "moves_per_1000": { "others": 100 },
+    "regions": { "cell": { "x": [4, 7], "y": [4, 7] } },
+    "membranes": [
+      { "around": "cell", "passes_per_1000": { "others": 0, "glucose": "$glucose_passes" } }
+    ]
+  },
+  "constants": { "speed": 200, "glucose_passes": 200 },
+  "infuse": [
+    { "copies": 300, "particles": ["glucose()"] },
+    { "copies": 32, "particles": ["hexokinase()"], "region": "cell" }
+  ],
+  "observe": [
+    { "name": "glucose", "count": "glucose()" },
+    { "name": "glucose in the cell", "count": "glucose()", "region": "cell" },
+    { "name": "trapped in the cell", "count": "glucose_phosphate()", "region": "cell" }
+  ]
+}

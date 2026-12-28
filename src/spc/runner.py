@@ -19,7 +19,7 @@ from spc.language import ParseError, parse_particle, parse_pattern, parse_progra
 from spc.mass import Masses, labels
 from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver
 from spc.rules import BOUND, Pattern
-from spc.space import Connected, Layout, Mixed, Movement, Space
+from spc.space import Chances, Connected, Layout, Membrane, Mixed, Space
 from spc.storage import Contents, ExactCounts, Storage
 
 type Row = dict[str, int | None]  # None where there was nothing to measure
@@ -118,9 +118,13 @@ class Simulation:
                 except (LimitReached, ValueError) as problem:
                     raise ConfigError(f"infuse[{i}].particles[{j}]: {problem}") from None
 
-        moving = set(config.space.moves_per_1000) - {"others"} if config.space else set()
-        for setting, named in (("masses", config.masses), ("space.moves_per_1000", moving)):
-            for label in named:
+        named = {"masses": set(config.masses)}
+        if config.space:
+            named["space.moves_per_1000"] = set(config.space.moves_per_1000)
+            for i, membrane in enumerate(config.space.membranes):
+                named[f"space.membranes[{i}]"] = set(membrane.passes_per_1000)
+        for setting, chosen in named.items():
+            for label in sorted(chosen - ({"others"} if setting != "masses" else set())):
                 if label not in known | self.rules.keys():
                     raise ConfigError(f"{setting}: no particle in this run is labelled {label}")
 
@@ -157,15 +161,22 @@ class Simulation:
                 self.regions[name] = layout.region(*spans)
             except ValueError as problem:
                 raise ConfigError(f"space.regions.{name}: {problem}") from None
-        chances = {
-            label: self._amount(chance, f"space.moves_per_1000.{label}")
-            for label, chance in space.moves_per_1000.items()
-        }
-        movement = Movement(chances.pop("others"), chances)
+        moves = self._chances(space.moves_per_1000, "space.moves_per_1000")
+        membranes = []
+        for i, membrane in enumerate(space.membranes):
+            passes = self._chances(membrane.passes_per_1000, f"space.membranes[{i}]")
+            membranes.append(Membrane(frozenset(self.regions[membrane.around]), passes))
         try:
-            return Connected(layout, movement, store)
+            return Connected(layout, moves, store, membranes)
         except ValueError as problem:
             raise ConfigError(f"space.moves_per_1000: {problem}") from None
+
+    def _chances(self, given: Mapping[str, int | str], setting: str) -> Chances:
+        found = {label: self._amount(n, f"{setting}.{label}") for label, n in given.items()}
+        for label, chance in found.items():
+            if chance > 1000:
+                raise ConfigError(f"{setting}.{label}: a chance out of 1,000 cannot be {chance}")
+        return Chances(found.pop("others"), found)
 
     def _within(self, region: str | None) -> Contents:
         space = self.compartment.space

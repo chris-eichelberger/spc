@@ -119,6 +119,29 @@ diffusion, and nothing is gained or lost. A bound enzyme moves as slowly as its 
 `programs/two_cells.json` is a small example. Reactions among scarce particles are slower than when well mixed, because
 the particles must first find each other.
 
+### Membranes
+
+A membrane is the boundary around a region. It says what can cross:
+
+```json
+"regions": { "cell": { "x": [4, 7], "y": [4, 7] } },
+"membranes": [
+  { "around": "cell", "passes_per_1000": { "others": 0, "glucose": 200 } }
+]
+```
+
+- `passes_per_1000` is the chance that a particle trying to cross gets through, out of 1,000. The rest stay where they were.
+  So a particle must also be able to move: its chance of crossing a connection in a tick is the two multiplied.
+- The chance is the same in both directions, so a membrane slows particles down but never pumps them. Left alone, whatever can pass
+  ends up equally spread on both sides.
+- Membranes can be nested, like a nucleus in a cell. A connection that crosses two needs both to let the particle through.
+- An enzyme and what it holds cross together, with the lowest chance of any part.
+- Reactions happen within a place, so none reaches across a membrane.
+- Edges of the volume are walls. A region against an edge needs no membrane there.
+
+`programs/cell.json` is an example: glucose can cross, but an enzyme inside turns it into something that can't, so
+the cell collects nearly all of it.
+
 ## Conserving mass
 
 ```json

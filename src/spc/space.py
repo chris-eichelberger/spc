@@ -141,36 +141,65 @@ class Layout:
 
 
 @dataclass(frozen=True)
-class Movement:
-    """How likely a particle is, in one tick, to take each connection from its place.
-
-    The chances are out of 1,000, and go by the particle's label. They are the same in both
-    directions, so what only moves ends up spread evenly.
-    """
+class Chances:
+    """A chance for each label, out of 1,000."""
 
     others: int  # for labels that aren't listed
     by_label: Mapping[str, int] = field(default_factory=dict)
 
+    @property
+    def highest(self) -> int:
+        return max(self.others, *self.by_label.values(), 0)
+
     def of(self, particle: Protein) -> int:
-        if particle.head == BOUND:  # as fast as its slowest part
+        """Whatever an enzyme holds must come along, so together they have the lowest chance."""
+        if particle.head == BOUND:
             return min(map(self.of, particle.children))
         return self.by_label.get(str(particle.head), self.others)
 
 
-class Connected:
-    """Places that keep their contents, joined to their neighbours."""
+@dataclass(frozen=True)
+class Membrane:
+    """The boundary around some places. A particle that tries to cross it may be turned back."""
 
-    def __init__(self, layout: Layout, movement: Movement, store: Callable[[], Storage]) -> None:
+    inside: frozenset[int]
+    passes: Chances
+
+    def between(self, here: int, there: int) -> bool:
+        return (here in self.inside) != (there in self.inside)
+
+
+class Connected:
+    """Places that keep their contents, joined to their neighbours.
+
+    `moves` holds the chance, in one tick, of taking each connection from a place. That chance, and
+    those of passing a membrane, are the same in both directions. So what only moves ends up spread
+    evenly, wherever the membranes are.
+    """
+
+    def __init__(
+        self,
+        layout: Layout,
+        moves: Chances,
+        store: Callable[[], Storage],
+        membranes: Sequence[Membrane] = (),
+    ) -> None:
         self.layout = layout
         self.places = layout.places
         self.total = 0
         self.stores = [store() for _ in range(self.places)]
         self.contents = Together(self.stores)
-        self._movement = movement
+        self._moves = moves
         self._neighbours = [layout.neighbours(place) for place in range(self.places)]
         most = max(map(len, self._neighbours))
-        if max(movement.others, *movement.by_label.values(), 0) * most > 1000:
+        if moves.highest * most > 1000:
             raise ValueError(f"with {most} connections, a chance can be at most {1000 // most}")
+        self._membranes = {
+            (here, there): crossed
+            for here, neighbours in enumerate(self._neighbours)
+            for there in neighbours
+            if (crossed := [m for m in membranes if m.between(here, there)])
+        }
 
     def within(self, places: Sequence[int]) -> Contents:
         return Together([self.stores[place] for place in places])
@@ -190,6 +219,12 @@ class Connected:
         self.stores[where].remove(particle)
         self.total -= 1
 
+    def _turned_back(self, particle: Protein, here: int, there: int, rng: random.Random) -> bool:
+        return any(
+            int(rng.random() * 1000) >= membrane.passes.of(particle)
+            for membrane in self._membranes.get((here, there), ())
+        )
+
     def move(self, rng: random.Random) -> Mapping[int, list[Protein]]:
         found: list[list[Protein]] = [[] for _ in self.stores]
         moved: list[tuple[Protein, int, int]] = []
@@ -199,10 +234,12 @@ class Connected:
             neighbours = self._neighbours[place]
             for particle in store.shuffled(rng):
                 there = place
-                if chance := self._movement.of(particle):
+                if chance := self._moves.of(particle):
                     # Each neighbour has an equal share of the numbers below 1,000.
                     which = int(rng.random() * 1000) // chance
-                    if which < len(neighbours):
+                    if which < len(neighbours) and not self._turned_back(
+                        particle, place, neighbours[which], rng
+                    ):
                         there = neighbours[which]
                         moved.append((particle, place, there))
                 found[there].append(particle)

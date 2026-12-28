@@ -1,5 +1,6 @@
 """Places that keep their contents, and movement between them, against theory."""
 
+import itertools
 import json
 import math
 import random
@@ -17,21 +18,44 @@ from spc.engine import Compartment
 from spc.language import parse_particle, parse_program
 from spc.mass import Masses
 from spc.protein import Protein
-from spc.runner import Simulation
-from spc.space import Connected, Layout, Movement
+from spc.runner import Simulation, load
+from spc.space import Chances, Connected, Layout, Membrane
 from spc.storage import ExactCounts
 
 ROOT = Path(__file__).parent.parent
 A = Protein("A")
 
 
-def spread(layout: Layout, chance: float, amounts: Sequence[float]) -> list[float]:
-    """The average contents of every place one tick later, if particles only move."""
+def spread(
+    layout: Layout,
+    chance: float,
+    amounts: Sequence[float],
+    membranes: Sequence[tuple[frozenset[int], float]] = (),
+) -> list[float]:
+    """The average contents of every place one tick later, if particles only move.
+
+    A membrane is the places inside it, and the chance that a particle can pass.
+    """
+
+    def passes(here: int, there: int) -> float:
+        return math.prod(p for inside, p in membranes if (here in inside) != (there in inside))
+
     return [
         amounts[place]
-        + chance * sum(amounts[other] - amounts[place] for other in layout.neighbours(place))
+        + chance
+        * sum(
+            passes(place, other) * (amounts[other] - amounts[place])
+            for other in layout.neighbours(place)
+        )
         for place in range(layout.places)
     ]
+
+
+def fits_expectation(found: Sequence[int], expected: Sequence[float]) -> bool:
+    """The usual test of counts against expectations. Rare places are left out."""
+    terms = [(n - e) ** 2 / e for n, e in zip(found, expected, strict=True) if e >= 5]
+    degrees = len(terms) - 1
+    return abs(sum(terms) - degrees) < 4 * math.sqrt(2 * degrees)
 
 
 def contents(space: Connected, fits: Callable[[Protein], bool] = A.__eq__) -> list[int]:
@@ -118,7 +142,7 @@ def test_regions() -> None:
 def test_diffusion_follows_from_the_connections(layout: Layout, chance: int, start: int) -> None:
     copies, ticks = 20_000, 12
     rng = random.Random(1)
-    space = Connected(layout, Movement(chance), ExactCounts)
+    space = Connected(layout, Chances(chance), ExactCounts)
     space.add(A, copies, [start], rng)
     expected = [0.0] * layout.places
     expected[start] = copies
@@ -127,16 +151,13 @@ def test_diffusion_follows_from_the_connections(layout: Layout, chance: int, sta
         expected = spread(layout, chance / 1000, expected)
     found = contents(space)
     assert sum(found) == space.total == copies
-    # The usual test of counts against expectations. Rare places are left out.
-    terms = [(n - e) ** 2 / e for n, e in zip(found, expected, strict=True) if e >= 5]
-    degrees = len(terms) - 1
-    assert abs(sum(terms) - degrees) < 4 * math.sqrt(2 * degrees)
+    assert fits_expectation(found, expected)
     assert all(n == 0 for n, e in zip(found, expected, strict=True) if e == 0)
 
 
 def test_each_label_moves_at_its_own_speed() -> None:
     rng = random.Random(1)
-    space = Connected(Layout(9), Movement(500, {"gene": 0, "slow": 50}), ExactCounts)
+    space = Connected(Layout(9), Chances(500, {"gene": 0, "slow": 50}), ExactCounts)
     for name in ("gene", "slow", "fast"):
         space.add(Protein(name), 1000, [4], rng)
     space.move(rng)
@@ -147,15 +168,15 @@ def test_each_label_moves_at_its_own_speed() -> None:
 
 
 def test_a_bound_enzyme_is_as_slow_as_its_slowest_part() -> None:
-    movement = Movement(400, {"gene": 0, "e": 90})
+    moves = Chances(400, {"gene": 0, "e": 90})
     enzyme, gene = Protein("e"), Protein("gene", 5)
-    assert movement.of(Protein("bound", enzyme, A)) == 90
-    assert movement.of(Protein("bound", A, Protein("bound", enzyme, gene))) == 0
+    assert moves.of(Protein("bound", enzyme, A)) == 90
+    assert moves.of(Protein("bound", A, Protein("bound", enzyme, gene))) == 0
 
 
 def test_reactions_need_a_shared_place_and_leave_their_products_there() -> None:
     rules = parse_program("enzyme join(): consume A() emit B()")
-    space = Connected(Layout(3), Movement(0), ExactCounts)
+    space = Connected(Layout(3), Chances(0), ExactCounts)
     made = Compartment(rules, space, random.Random(0))
     made.add(parse_particle("join()", rules), 1, [0])
     made.add(A, 5, [2])
@@ -174,7 +195,7 @@ def test_moving_and_reacting_conserve_mass(seed: int, layout: Layout, chance: in
         enzyme hold_one(): consume A(_) hold when chance(1, 3) release when chance(1, 3) emit C()
     """)
     masses = Masses(rules)
-    space = Connected(layout, Movement(chance, {"join": 0}), ExactCounts)
+    space = Connected(layout, Chances(chance, {"join": 0}), ExactCounts)
     made = Compartment(rules, space, random.Random(seed), masses=masses)
     for text in ("split()", "join()", "hold_one()", "A(1)", "spare()"):
         made.add(parse_particle(text, rules), 20)
@@ -183,6 +204,99 @@ def test_moving_and_reacting_conserve_mass(seed: int, layout: Layout, chance: in
         made.tick()
         assert made.store.sum(masses.of) == mass
         assert made.store.total == space.total
+
+
+# --- membranes
+
+
+@pytest.mark.parametrize("start", [0, 14])  # outside, and in the innermost region
+def test_crossing_membranes_follows_from_their_chances(start: int) -> None:
+    """One membrane inside another, and an edge of the first where both must be passed."""
+    layout = Layout(6, 6)
+    cell = frozenset(layout.region((1, 4), (1, 4)))
+    nucleus = frozenset(layout.region((2, 4), (2, 3)))  # it touches the cell's right side
+    assert start == 0 or start in nucleus
+    rng = random.Random(2)
+    membranes = [Membrane(cell, Chances(300)), Membrane(nucleus, Chances(0, {"A": 500}))]
+    space = Connected(layout, Chances(150), ExactCounts, membranes)
+    copies = 20_000
+    space.add(A, copies, [start], rng)
+    expected = [0.0] * layout.places
+    expected[start] = copies
+    for _ in range(25):
+        space.move(rng)
+        expected = spread(layout, 0.15, expected, [(cell, 0.3), (nucleus, 0.5)])
+    assert space.total == copies
+    assert fits_expectation(contents(space), expected)
+
+
+def test_membranes_do_not_disturb_an_even_spread() -> None:
+    """Nothing is pumped in or out, as the chance of passing is the same both ways."""
+    layout = Layout(6, 6)
+    cell = frozenset(layout.region((1, 3), (1, 3)))
+    space = Connected(layout, Chances(150), ExactCounts, [Membrane(cell, Chances(200))])
+    rng = random.Random(4)
+    for place in range(layout.places):
+        space.add(A, 500, [place], rng)
+    for _ in range(60):
+        space.move(rng)
+    assert fits_expectation(contents(space), [500] * layout.places)
+
+
+def test_what_cannot_pass_stays_on_its_side() -> None:
+    cell = frozenset(range(3))
+    passes = Chances(0, {"key": 1000, "door": 1000})
+    space = Connected(Layout(6), Chances(400), ExactCounts, [Membrane(cell, passes)])
+    rng = random.Random(1)
+    held = Protein("bound", Protein("key"), A)  # one part can pass, but not the other
+    free = Protein("bound", Protein("key"), Protein("door"))
+    for particle in (A, held, free):
+        space.add(particle, 200, [2], rng)
+    for _ in range(100):
+        space.move(rng)
+    outside = space.within([3, 4, 5])
+    assert outside.count(A.__eq__) == outside.count(held.__eq__) == 0
+    assert outside.count(free.__eq__) == pytest.approx(100, abs=30)
+
+
+def sugar(seed: int) -> list[tuple[int, int, int]]:
+    path = ROOT / "programs/cell.json"
+    config = parse_config(path.read_text()).model_copy(update={"seed": seed, "observe_every": 100})
+    names = ("glucose", "glucose in the cell", "trapped in the cell")
+    rows = load(path, config).rows()
+    return [(row[names[0]] or 0, row[names[1]] or 0, row[names[2]] or 0) for row in rows]
+
+
+def expected_sugar(ticks: int) -> list[tuple[float, float]]:
+    """All the glucose, and that in the cell, worked out from the rules with nothing fitted."""
+    layout = Layout(12, 12)
+    cell = frozenset(layout.region((4, 7), (4, 7)))
+
+    def poisson(average: float) -> list[float]:
+        return at_least([math.exp(-average) * average**k / math.factorial(k) for k in range(21)])
+
+    ready = poisson(32 / 16 * 0.2)  # of the 2 hexokinase in each place, those that will act
+    glucose = [300 / 144] * 144
+    rows = [(300.0, 300 / 9)]
+    for _ in range(ticks):
+        glucose = spread(layout, 0.1, glucose, [(cell, 0.2)])
+        for place in cell:
+            present = poisson(glucose[place])
+            glucose[place] -= sum(x * y for x, y in zip(ready, present, strict=True))
+        rows.append((sum(glucose), sum(glucose[place] for place in cell)))
+    return rows
+
+
+def test_a_cell_traps_sugar_as_fast_as_theory_predicts() -> None:
+    with ProcessPoolExecutor(12) as pool:
+        runs = list(pool.map(sugar, range(24)))
+    for total, _, trapped in itertools.chain.from_iterable(runs):
+        assert total + trapped == 300  # none of it gets out
+    expected = expected_sugar(1500)
+    for step in range(1, 16):
+        found = [run[step][0] for run in runs]
+        error = statistics.stdev(found) / math.sqrt(len(found))
+        assert statistics.mean(found) == pytest.approx(expected[step * 100][0], abs=4 * error + 2)
 
 
 # --- movement and reactions together
@@ -200,7 +314,7 @@ def test_a_lasting_gradient() -> None:
         enzyme decay(): consume A() when chance({decay}, 1000)
     """)
     layout = Layout(places)
-    space = Connected(layout, Movement(move, {"make": 0, "decay": 0}), ExactCounts)
+    space = Connected(layout, Chances(move, {"make": 0, "decay": 0}), ExactCounts)
     made = Compartment(rules, space, random.Random(3))
     made.add(Protein("make"), 1, [0])
     for place in range(places):
@@ -286,7 +400,7 @@ def test_regions_say_where_to_start_and_where_to_look() -> None:
         ({"layout": "line"}, "the layout 'line' needs no sizes;"),
         ({"layout": "layers"}, "the layout 'layers' needs width and height;"),
         ({"layout": "layers", "height": 5}, "12 places can't be arranged"),
-        ({"moves_per_1000": {"A": 5}}, "needs a chance for 'others'"),
+        ({"moves_per_1000": {"A": 5}}, "space.moves_per_1000: needs a chance for 'others'"),
         ({"moves_per_1000": {"others": 167}}, "with 6 connections, a chance can be at most 166"),
         ({"moves_per_1000": {"others": 1, "Z": 5}}, "no particle in this run is labelled Z"),
         ({"moves_per_1000": {"others": "$no"}}, "no value was given for $no"),
@@ -294,6 +408,22 @@ def test_regions_say_where_to_start_and_where_to_look() -> None:
         (
             {"regions": {"corner": {"x": [0, 4]}, "top": {"x": [0, 0]}}},
             "space.regions.corner: does not fit in 4 columns, 3 rows and 1 layers",
+        ),
+        (
+            {"membranes": [{"around": "cell", "passes_per_1000": {"others": 0}}]},
+            "space: membranes[0].around: there is no region 'cell'",
+        ),
+        (
+            {"membranes": [{"around": "top", "passes_per_1000": {"A": 0}}]},
+            "space.membranes[0].passes_per_1000: needs a chance for 'others'",
+        ),
+        (
+            {"membranes": [{"around": "top", "passes_per_1000": {"others": 1001}}]},
+            "space.membranes[0].others: a chance out of 1,000 cannot be 1001",
+        ),
+        (
+            {"membranes": [{"around": "top", "passes_per_1000": {"others": 0, "Z": 1}}]},
+            "space.membranes[0]: no particle in this run is labelled Z",
         ),
     ],
 )
@@ -349,8 +479,8 @@ def expected_two_cells() -> float:
 def a_on_the_left(seed: int) -> float:
     """The average over time. B on the right is its mirror image, so both are used."""
     rules = parse_program((ROOT / "programs/two_cells.spc").read_text(), {"speed": 50})
-    movement = Movement(200, {"a_to_b": 0, "b_to_a": 0})
-    space = Connected(Layout(20), movement, ExactCounts)
+    moves = Chances(200, {"a_to_b": 0, "b_to_a": 0})
+    space = Connected(Layout(20), moves, ExactCounts)
     made = Compartment(rules, space, random.Random(seed))
     for place in range(20):
         made.add(Protein("a_to_b" if place < 10 else "b_to_a"), 20, [place])

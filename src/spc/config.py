@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -78,12 +79,27 @@ class Region(_Section):
     z: Range | None = None
 
 
+def _check_others(chances: dict[str, int | str]) -> dict[str, int | str]:
+    if "others" not in chances:
+        raise ValueError("needs a chance for 'others', the labels not listed")
+    return chances
+
+
+type Chances = Annotated[dict[ConstantName, Amount], AfterValidator(_check_others)]
+
+
+class MembraneSettings(_Section):
+    around: str
+    passes_per_1000: Chances
+
+
 class SpaceSettings(_Section):
     layout: Literal["line", "hexagons", "layers"]
     width: Annotated[int, Field(ge=1)] | None = None
     height: Annotated[int, Field(ge=1)] | None = None
-    moves_per_1000: dict[ConstantName, Amount]
+    moves_per_1000: Chances
     regions: dict[ConstantName, Region] = {}
+    membranes: list[MembraneSettings] = []
 
     @model_validator(mode="after")
     def _fits_the_layout(self) -> Self:
@@ -92,8 +108,9 @@ class SpaceSettings(_Section):
         if given != needed:
             sizes = " and ".join(needed) or "no sizes"
             raise ValueError(f"the layout {self.layout!r} needs {sizes}; 'places' gives the rest")
-        if "others" not in self.moves_per_1000:
-            raise ValueError("'moves_per_1000' needs a chance for 'others', the labels not listed")
+        for i, membrane in enumerate(self.membranes):
+            if membrane.around not in self.regions:
+                raise ValueError(f"membranes[{i}].around: there is no region {membrane.around!r}")
         return self
 
 
