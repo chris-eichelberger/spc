@@ -535,7 +535,7 @@ connect them to each other. A tick is then: each place reacts by itself, and par
 | Well mixed (today) | Every place is connected to every other, and everything moves in each tick |
 | Diffusion | A chance per tick of crossing each connection, set per species; 0 means fixed in place |
 | Membrane | Connections that only some species can cross |
-| Channel | A connection opened by an activator and passing one pattern, as in your to-do list |
+| Channel | A particle beside a membrane that lets chosen particles through while it is open |
 | Compartment or cell | A group of well-mixed places inside a membrane |
 
 **Movement is random, and the gradient emerges.** The 2009 engine compared neighbours, then moved up to 3% of a
@@ -597,6 +597,65 @@ can stand for one that has, and that holds proteins of its own.
 | Measured | 192.7 | 97.5 | 49.3 | 8.5 | 1.5 |
 
   The small gap in the middle is real, about 1 in 300. The derivation treats the contents of each place as independent.
+
+**Channels (designed, not built).** `nand.tex` wants filters on what enters and leaves a cell, that respond to "changes in the
+near-membrane environments". The 2009 code reads settings for them, but the step that would move particles was never written.
+
+*The idea:* a real channel is a protein in the membrane, so make it a particle beside one. Whether it is open depends on its
+form, which ordinary rules change. The language needs nothing new. This one is open while it holds a signal:
+
+```
+enzyme channel():
+  keep     signal()
+  when     chance($bind, 1000)
+  hold
+  when     chance($let_go, 1000)
+  release
+```
+
+The membrane's settings say which form is open, and what it lets through:
+
+```json
+"regions": { "cell": { "x": [4, 7], "y": [4, 7] }, "surface": { "just_outside": "cell" } },
+"membranes": [
+  {
+    "around": "cell",
+    "passes_per_1000": { "others": 0 },
+    "channels": [
+      { "open": "bound(channel(), signal())", "passes_per_1000": { "others": 0, "ion": 250 } }
+    ]
+  }
+]
+```
+
+- *Where:* a channel serves the connections that cross the membrane from its own place, and does nothing elsewhere. Its movement chance should be
+  0, or it drifts away. `just_outside` and `just_inside` are new kinds of region, for placing channels along a membrane.
+- *Which side it senses:* its own, as it only meets what is in its place. This replaces the inner and outer locks of 2009.
+- *How much passes:* each open channel at either end of a connection is another chance to get through. With a chance m through the
+  membrane and c through each of n open channels, a particle passes with chance 1 - (1 - m)(1 - c)^n.
+- *When:* channels that are open at the start of a tick count for its movement. One that opens in a tick has its effect in the next.
+- *Other kinds need only rules or a different `open`.* If `channel()` itself is the open form, whatever binds it blocks it. An enzyme could
+  also open it by changing it, as by adding a phosphate.
+- *Always both ways.* The 2009 settings had separate lists for in and out. One that passes only inwards would build up a difference for
+  nothing, which real channels can't. That takes a pump, which spends energy: a later step, and a use for `conserve_energy`.
+- *Left out:* a real channel passes few particles at once, so it can be full. Here each particle has its own chance.
+
+*Tried* in a throwaway script, with a cell of 16 places, 2 channels in each of the 18 places around it, and signals that stay outside. After
+the channels settled, 512 ions were added outside. Derived from the rules, then measured in 16 runs:
+
+| Signals | Share of channels open | Ions inside after 50 ticks | After 400 (even spread is 56.9) |
+|---:|---:|---:|---:|
+| 0 | 0, 0 | 0, 0 | 0, 0 |
+| 20 | 0.215, 0.203 | 35.3, 33.2 | 56.9, 57.8 |
+| 60 | 0.463, 0.455 | 46.9, 44.2 | 56.9, 60.3 |
+| 200 | 0.691, 0.694 | 50.6, 50.6 | 56.9, 59.8 |
+| 600 | 0.748, 0.749 | 51.1, 51.6 | 56.9, 52.9 |
+
+- The standard error of the ion counts is 1.3 to 2.4, so all are within about two of the values derived.
+- With channels fixed open, the contents of every place fitted the exact prediction in all 32 runs.
+- More signals open more channels, but never more than 3 in 4 here, as a channel also lets go (300 / (300 + 100)).
+
+*To build:* the two kinds of region, `channels` on a membrane, an example program, and tests of the table above.
 
 **Why hexagons and stacked layers (decided).** Particles in a cell spread equally in all directions, but on a grid they favour
 its axes. I grew a patch from one point, with slow movement (0.01) and 10% growth per tick, and compared its longest and shortest
