@@ -273,7 +273,8 @@ so a much longer run could still lose the wolves by chance. (Phase 4 has since r
 wasn't chemistry. `programs/bz.json` replaces it with the Belousov-Zhabotinsky reaction, which was the original aim. Its
 rhythm comes from particles reacting, it recovers from any start, and it stops when its fuel runs out.
 [docs/results-since-2009.md](docs/results-since-2009.md#oscillator) has the measurements, and why a calculation from averages is 11% off.
-- *Next for it:* waves in an unstirred sheet of hexagons, which need settings where the mixture rests until something sets it off.
+- *Waves (done):* unstirred, on a sheet of hexagons, it rests until something sets off a round wave (`programs/bz_waves.json`,
+  [measurements](docs/results-since-2009.md#waves)). Spirals haven't been tried, and need a larger sheet.
 - *A second oscillator worth trying:* KaiABC, a daily clock of [three proteins and ATP](https://pubmed.ncbi.nlm.nih.gov/17916691/), with energy springs as the ATP.
 
 **Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one

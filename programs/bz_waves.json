@@ -1,0 +1,33 @@
+{
+  "enzymes": "bz_waves.spc",
+  "seed": 1,
+  "ticks": 240,
+  "places": 3600,
+  "conserve_mass": true,
+  "space": {
+    "layout": "hexagons",
+    "width": 60,
+    "moves_per_1000": { "others": 160 },
+    "regions": {
+      "middle": { "x": [25, 34], "y": [25, 34] },
+      "further_out": { "x": [10, 14], "y": [25, 34] },
+      "halfway": { "x": [17, 21], "y": [25, 34] }
+    }
+  },
+  "constants": { "trigger": 500 },
+  "infuse": [
+    { "copies": 1100, "particles": ["start()", "pump()"] },
+    { "copies": 11000, "particles": ["brake()"] },
+    { "copies": 3600, "particles": ["burst()", "limit()", "reset()"] },
+    { "copies": 45000, "particles": ["cerium(3)"] },
+    { "copies": 40000, "particles": ["bromate()"] },
+    { "copies": 3200, "particles": ["bromide()"] },
+    { "copies": 1800, "particles": ["bromomalonate()"] },
+    { "copies": "$trigger", "particles": ["bromous_acid()"], "region": "middle" }
+  ],
+  "observe": [
+    { "name": "middle", "count": "cerium(4)", "region": "middle" },
+    { "name": "halfway", "count": "cerium(4)", "region": "halfway" },
+    { "name": "further out", "count": "cerium(4)", "region": "further_out" }
+  ]
+}

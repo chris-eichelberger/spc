@@ -206,11 +206,39 @@ should matter less when reactions are slower, and it does: it is 11% too long at
 peak at p·t, is right. A corrected harmonic version agreed with it, and is last in commit `3b479e2`.
 
 **Left out:** the carbon chemistry; that each burst step really changes two cerium, not one; and how much bromide each reset
-gives, which varies in reality. The real reaction also makes rings and spirals when it isn't stirred. That hasn't been tried properly.
+gives, which varies in reality.
 
 ```bash
 uv run spc sweep programs/bz.json --plot
 uv run spc run programs/bz.json --set pumps=0 --set bromate=4000 --ticks 4000
+```
+
+### Waves
+
+When the real reaction isn't stirred, it makes waves. So does `programs/bz_waves.json`, on a sheet of 60 by 60 hexagons. The steps are the same,
+but each burst changes two cerium, as it really does. That returns more bromide, so the mixture rests until something sets it off.
+- *A round wave spreads from the trigger.* Its radius after 100 ticks is 18 to 19 places in each of six directions, averaged over 10 runs.
+- *The middle goes dark again* while the front is still lit, as the start of a ring.
+- *It never turns back.* No part of the sheet lit up twice in 240 ticks, even where two waves met. Ordinary waves would pass through each other.
+- *Some start by chance.* An untriggered sheet stays dark for about 100 ticks. Then a wave or two may start on its own, as in a real dish.
+
+**Against theory:** the speed should go with the square root of how fast particles move. Speeds are in places per tick, with standard errors:
+
+| Movement per 1,000 | Engine | Separate simulation |
+|---|---:|---:|
+| 160 | 0.141 (0.004) | 0.143 (0.002) |
+| 80 | 0.107 (0.006) | 0.109 (0.002) |
+| Ratio (theory: 0.71) | 0.76 | 0.77 |
+
+**Enzymes must be plentiful here.** With a third as many, each always working, some places had no brake for a while. Waves then
+started by themselves, and their speed no longer depended on movement. The real reaction has no enzymes, so that was false.
+Ratios are still slightly high, probably for the same reason: with even more enzymes, the separate simulation gives 0.69.
+
+**Not done:** spirals, which form when a wave is broken. They would need a larger sheet, as a wave is about as wide as this one.
+
+```bash
+uv run spc run programs/bz_waves.json
+uv run python spikes/bz_waves_map.py
 ```
 
 ## How far to trust the 2009 numbers

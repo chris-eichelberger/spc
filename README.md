@@ -49,7 +49,7 @@ uv run spc plot runs/nand-001
 - [docs/changes-since-2009.md](docs/changes-since-2009.md): how this differs from the Java version
 - [docs/results-since-2009.md](docs/results-since-2009.md): which of the 2009 results still stand
 - `programs/`: example programs. NAND, Fibonacci, TSP, predation, the Belousov-Zhabotinsky
-  reaction, which pulses, two neighbouring cells, a cell that
+  reaction, which pulses when stirred and makes waves when not, two neighbouring cells, a cell that
   traps sugar, a channel opened by a nerve signal and three reaction-rate experiments, all ready to run.
 
 ## Development

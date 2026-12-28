@@ -63,7 +63,7 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
         counts[path.stem] = len(rules)
         assert parse_program(format_program(rules)) == rules
     assert counts == {
-        "bz": 6, "cell": 1, "channel": 2,
+        "bz": 6, "bz_waves": 6, "cell": 1, "channel": 2,
         "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
         "nand_cofactor": 1, "predation": 4, "tsp": 3,
         "two_cells": 2,
