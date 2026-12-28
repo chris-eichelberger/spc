@@ -87,12 +87,12 @@ At every depth tried, the tree was either smaller than the data and useless, or 
 the data. Random tours are a hard case; populations with more repeated structure would compress better.
 Section 5 describes the storage plan that follows from this.
 
-**What this means for the published claims**
+**What this means for the original claims**
 
 - The NAND equilibrium is sound. I re-derived it independently of the code.
 - Reaction *rates* will change once 2–4 are fixed. The redone kinetics curves are in section 6, Phase 3; don't cite the
   old constants.
-- The paper models chained NAND as first-order decay, but each reaction binds two inputs. Re-derive it.
+- The original documentation models chained NAND as first-order decay, but each reaction binds two inputs. Re-derive it.
 - Fibonacci(5) never settled on its answer: at t=10,000 there were 1,262 copies of F(5) and 5,254 of F(4).
   That is a program-design problem worth revisiting.
 
@@ -306,7 +306,7 @@ check consistency, and that code is now deleted.
 2009 mode is then deleted. All of this holds.
 
 ### Phase 4: Conservation of mass and energy (done)
-An original goal that was never coded: the dissertation says the system "does not enforce conservation of
+An original goal that was never coded: the original, incomplete documentation says the system "does not enforce conservation of
 mass", though "it is recommended". Investigate it here, once the experiments show what real programs do and before
 space adds more ways to gain or lose particles.
 
@@ -522,7 +522,7 @@ the scarcest item in each place, with as much paid as light absorbed. Averages o
 **Done when** there is a written recommendation backed by those rewrites, and either a per-program
 conservation setting that is checked on every reaction, or a documented reason not to have one.
 
-### Phase 5: Space (the missing half of the thesis)
+### Phase 5: Space (the missing half of the original idea)
 The original aim: each location reacts by its own local concentrations, those spread by diffusion, and a global
 result emerges with no global memory or control. Places already react locally, but they forget. Every particle is
 scattered anywhere in each tick, so no concentration can build up and position carries no information.

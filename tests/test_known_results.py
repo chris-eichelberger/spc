@@ -40,7 +40,7 @@ def share_of_ones(seed: int) -> float:
 
 
 def test_nand_settles_at_the_golden_ratio() -> None:
-    """The dissertation derives (sqrt(5) - 1) / 2 = 0.618 for the share of ones."""
+    """The original documentation derives (sqrt(5) - 1) / 2 = 0.618 for the share of ones."""
     with ProcessPoolExecutor(WORKERS) as pool:
         shares = list(pool.map(share_of_ones, range(8)))
     assert statistics.mean(shares) == pytest.approx(0.618, abs=0.004)

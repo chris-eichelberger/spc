@@ -5,10 +5,13 @@ come from the saved output in `reference/`, usually a single run. The new ones c
 predictions follow from the rules, with nothing fitted. [changes-since-2009.md](changes-since-2009.md) lists what
 changed in the language and the simulator.
 
+"The original documentation" below means the project's incomplete notes and drafts. The longest of them was never finished,
+submitted or reviewed, so treat its claims as working notes, not as established results.
+
 | Program | Does the 2009 result stand? |
 |---|---|
 | [NAND](#nand) | **Yes.** It settles at 0.618 ones |
-| [NAND chain](#nand-chain) | **Partly.** The stages run in order, but not by the published equations |
+| [NAND chain](#nand-chain) | **Partly.** The stages run in order, but not by the original equations |
 | [NAND with a cofactor](#nand-with-a-cofactor) | **Partly.** More cofactor speeds it up, but too much never slows it |
 | [Reaction rates](#reaction-rates) | **No.** Don't cite the figure or its constants |
 | [Fibonacci](#fibonacci) | **No.** It never settled on its answer |
@@ -43,7 +46,7 @@ uv run spc sweep programs/nand.json --plot
 
 ## NAND chain
 
-**2009:** wires at stage 0 become wires at stage 1, then stage 2. The dissertation says this matches a first-order
+**2009:** wires at stage 0 become wires at stage 1, then stage 2. The original documentation says this matches a first-order
 decay, dA/dt = -kA. Its curve doesn't fit its own data: at tick 10 it has 360 wires at stage 0, and the run has 489.
 
 **Now:** stage 0 falls in nearly a straight line, about 50 wires per tick, because the 50 enzymes of that stage
@@ -81,8 +84,8 @@ constant fell again. The paper took that as a correct model of a rate-limiting c
 All 8 amounts tried had the prediction inside their 95% range.
 
 **Verdict:** the rise is real. The fall was caused by the fixed window: extra cofactor pushed wires and enzymes out of it.
-The published curve, 0.618 - 0.118·e^(-kt), is a good approximation but not the exact solution, and its k came out
-about 3% low. The published rates can't be traced to any archived version of the program.
+The original curve, 0.618 - 0.118·e^(-kt), is a good approximation but not the exact solution, and its k came out
+about 3% low. The original rates can't be traced to any archived version of the program.
 
 ```bash
 uv run spc sweep programs/nand_cofactor.json --ticks 60 --vary cofactor=0,100,250,500,1000,2000,4000,8000 --plot
@@ -90,8 +93,8 @@ uv run spc sweep programs/nand_cofactor.json --ticks 60 --vary cofactor=0,100,25
 
 ## Reaction rates
 
-**2009:** 1,000 enzymes met different amounts of substrate for 11 ticks. The published curve resembles
-Michaelis-Menten, with a top speed of 318 per second and a constant of 4,111. The dissertation doubted those
+**2009:** 1,000 enzymes met different amounts of substrate for 11 ticks. The original curve resembles
+Michaelis-Menten, with a top speed of 318 per second and a constant of 4,111. The original documentation doubted those
 constants itself.
 
 **Now:** the same experiment, counting reactions in 11 ticks:

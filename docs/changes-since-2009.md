@@ -1,6 +1,6 @@
 # Changes since 2009
 
-History, for anyone comparing with the Java version or the dissertation. None of it is needed to use the
+History, for anyone comparing with the Java version or its incomplete documentation. None of it is needed to use the
 language, and nothing in the simulator or `programs/` depends on it.
 
 ## Language
