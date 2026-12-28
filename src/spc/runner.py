@@ -8,18 +8,19 @@ import secrets
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import TypedDict
 
 from spc import __version__
-from spc.config import Config, ConfigError, read_text
+from spc.config import ChannelSettings, Config, ConfigError, Region, read_text
 from spc.energy import ENERGY, energy_of
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import ParseError, parse_particle, parse_pattern, parse_program
 from spc.mass import Masses, labels
-from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver
+from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver, fits
 from spc.rules import BOUND, Pattern
-from spc.space import Chances, Connected, Layout, Membrane, Mixed, Space
+from spc.space import Chances, Channel, Connected, Layout, Membrane, Mixed, Space
 from spc.storage import Contents, ExactCounts, Storage
 
 type Row = dict[str, int | None]  # None where there was nothing to measure
@@ -123,8 +124,14 @@ class Simulation:
             named["space.moves_per_1000"] = set(config.space.moves_per_1000)
             for i, membrane in enumerate(config.space.membranes):
                 named[f"space.membranes[{i}]"] = set(membrane.passes_per_1000)
+                for j, channel in enumerate(membrane.channels):
+                    where = f"space.membranes[{i}].channels[{j}]"
+                    named[where] = set(channel.passes_per_1000)
+                    # A channel that can't exist would silently stay shut.
+                    pattern = parse_pattern(channel.open, self.rules, constants)
+                    named[f"{where}.open"] = set(labels(pattern)) - {BOUND}
         for setting, chosen in named.items():
-            for label in sorted(chosen - ({"others"} if setting != "masses" else set())):
+            for label in sorted(chosen - ({"others"} if setting.startswith("space") else set())):
                 if label not in known | self.rules.keys():
                     raise ConfigError(f"{setting}: no particle in this run is labelled {label}")
 
@@ -156,20 +163,44 @@ class Simulation:
         if layout.places != places:
             raise ConfigError(f"space: {places} places can't be arranged with these sizes")
         for name, region in space.regions.items():
-            spans = [None if r is None else (r[0], r[1]) for r in (region.x, region.y, region.z)]
             try:
-                self.regions[name] = layout.region(*spans)
+                self.regions[name] = self._region(layout, region)
             except ValueError as problem:
                 raise ConfigError(f"space.regions.{name}: {problem}") from None
         moves = self._chances(space.moves_per_1000, "space.moves_per_1000")
         membranes = []
         for i, membrane in enumerate(space.membranes):
-            passes = self._chances(membrane.passes_per_1000, f"space.membranes[{i}]")
-            membranes.append(Membrane(frozenset(self.regions[membrane.around]), passes))
+            where = f"space.membranes[{i}]"
+            passes = self._chances(membrane.passes_per_1000, where)
+            channels = [
+                self._channel(channel, f"{where}.channels[{j}]")
+                for j, channel in enumerate(membrane.channels)
+            ]
+            inside = frozenset(self.regions[membrane.around])
+            membranes.append(Membrane(inside, passes, channels))
         try:
             return Connected(layout, moves, store, membranes)
         except ValueError as problem:
             raise ConfigError(f"space.moves_per_1000: {problem}") from None
+
+    def _region(self, layout: Layout, region: Region) -> Sequence[int]:
+        if region.just_inside is not None:
+            found = layout.just_inside(self.regions[region.just_inside])
+        elif region.just_outside is not None:
+            found = layout.just_outside(self.regions[region.just_outside])
+        else:
+            x, y, z = (None if r is None else (r[0], r[1]) for r in (region.x, region.y, region.z))
+            return layout.region(x, y, z)
+        if not found:
+            raise ValueError("has no places, as the other region fills the whole volume")
+        return found
+
+    def _channel(self, channel: ChannelSettings, setting: str) -> Channel:
+        try:
+            pattern = parse_pattern(channel.open, self.rules, self.config.constants)
+        except ValueError as problem:
+            raise ConfigError(f"{setting}.open: {problem}") from None
+        return Channel(partial(fits, pattern), self._chances(channel.passes_per_1000, setting))
 
     def _chances(self, given: Mapping[str, int | str], setting: str) -> Chances:
         found = {label: self._amount(n, f"{setting}.{label}") for label, n in given.items()}

@@ -72,11 +72,23 @@ type Range = Annotated[list[Annotated[int, Field(ge=0)]], Field(min_length=2, ma
 
 
 class Region(_Section):
-    """The first and last column, row and layer of a block of places. Leave one out for all."""
+    """A block of places, or those along the edge of another region.
+
+    `x`, `y` and `z` are the first and last column, row and layer. Leave one out for all.
+    """
 
     x: Range | None = None
     y: Range | None = None
     z: Range | None = None
+    just_inside: str | None = None
+    just_outside: str | None = None
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> Self:
+        is_block = any(span is not None for span in (self.x, self.y, self.z))
+        if [is_block, self.just_inside is not None, self.just_outside is not None].count(True) > 1:
+            raise ValueError("give 'just_inside' or 'just_outside' alone")
+        return self
 
 
 def _check_others(chances: dict[str, int | str]) -> dict[str, int | str]:
@@ -88,9 +100,15 @@ def _check_others(chances: dict[str, int | str]) -> dict[str, int | str]:
 type Chances = Annotated[dict[ConstantName, Amount], AfterValidator(_check_others)]
 
 
+class ChannelSettings(_Section):
+    open: str  # a pattern for the particles that are open channels
+    passes_per_1000: Chances
+
+
 class MembraneSettings(_Section):
     around: str
     passes_per_1000: Chances
+    channels: list[ChannelSettings] = []
 
 
 class SpaceSettings(_Section):
@@ -108,6 +126,12 @@ class SpaceSettings(_Section):
         if given != needed:
             sizes = " and ".join(needed) or "no sizes"
             raise ValueError(f"the layout {self.layout!r} needs {sizes}; 'places' gives the rest")
+        earlier: set[str] = set()
+        for name, region in self.regions.items():
+            other = region.just_inside or region.just_outside
+            if other is not None and other not in earlier:
+                raise ValueError(f"regions.{name}: there is no region {other!r} listed before it")
+            earlier.add(name)
         for i, membrane in enumerate(self.membranes):
             if membrane.around not in self.regions:
                 raise ValueError(f"membranes[{i}].around: there is no region {membrane.around!r}")

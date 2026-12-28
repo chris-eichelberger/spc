@@ -109,7 +109,8 @@ their contents and connect to their neighbours, so one part of the volume can di
   connections, the same chance spreads particles faster: for places of the same volume, about 2.5 times as fast in layers as
   in a grid of cubes, and in hexagons 1.7 times as fast as in a grid of squares.
 - `regions` names blocks of places by their first and last column `x`, row `y` and layer `z`, counted from 0. Leave one out to
-  include all of it.
+  include all of it. `{ "just_outside": "cell" }` is the places that touch the region `cell` from outside, and `just_inside` those
+  of its own that touch the outside. List `cell` first.
 - `region` in `infuse` puts each copy in a place of that region at random; without it, anywhere. In `observe`, it
   measures only there.
 
@@ -141,6 +142,36 @@ A membrane is the boundary around a region. It says what can cross:
 
 `programs/cell.json` is an example: glucose can cross, but an enzyme inside turns it into something that can't, so
 the cell collects nearly all of it.
+
+### Channels
+
+A channel is a particle beside a membrane that lets chosen particles through while it is open:
+
+```json
+"regions": { "cell": { "y": [6, 11] }, "surface": { "just_outside": "cell" } },
+"membranes": [
+  {
+    "around": "cell",
+    "passes_per_1000": { "others": 0 },
+    "channels": [
+      { "open": "bound(receptor(), acetylcholine())", "passes_per_1000": { "others": 0, "sodium": 250 } }
+    ]
+  }
+]
+```
+
+- `open` is a pattern for the particles that are open channels. Ordinary rules make and unmake them. This one is open
+  while an enzyme, `receptor()`, [holds](language.md#holding-on) a signal. With `"open": "receptor()"`, whatever binds it would shut it instead.
+- A channel lets particles in and out of its own place, across the membrane. Put it in a region `just_outside` or `just_inside`, and give it
+  a movement chance of 0 or it will drift away. Away from the membrane it does nothing.
+- It meets only what is in its place, so the side you put it on is the side it senses.
+- `passes_per_1000` is the chance of getting through each open channel, for a particle that the membrane itself turned back.
+  With a chance m through the membrane, and c through each of n open channels at either end, it is 1 - (1 - m)(1 - c)^n.
+- Channels open at the start of a tick count for its movement.
+- The chances are the same in both directions, so channels don't pump either. There is no limit to how many particles pass at once.
+
+`programs/channel.json` is an example: a nerve signal opens channels that let sodium into a muscle cell, until an enzyme breaks
+the signal down.
 
 ## Conserving mass
 

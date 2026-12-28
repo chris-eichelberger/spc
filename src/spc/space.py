@@ -139,6 +139,16 @@ class Layout:
         columns, rows, layers = spans
         return tuple(self._place(i, j, k) for k in layers for j in rows for i in columns)
 
+    def just_inside(self, region: Sequence[int]) -> tuple[int, ...]:
+        """The places of a region that touch one outside it."""
+        inside = set(region)
+        return tuple(p for p in sorted(inside) if not inside.issuperset(self.neighbours(p)))
+
+    def just_outside(self, region: Sequence[int]) -> tuple[int, ...]:
+        """The places that touch a region from outside it."""
+        inside = set(region)
+        return tuple(sorted({n for p in inside for n in self.neighbours(p)} - inside))
+
 
 @dataclass(frozen=True)
 class Chances:
@@ -159,22 +169,35 @@ class Chances:
 
 
 @dataclass(frozen=True)
+class Channel:
+    """Particles that let others through a membrane beside them, while they are open."""
+
+    is_open: Callable[[Protein], bool]
+    passes: Chances  # through each open one
+
+
+@dataclass(frozen=True)
 class Membrane:
     """The boundary around some places. A particle that tries to cross it may be turned back."""
 
     inside: frozenset[int]
     passes: Chances
+    channels: Sequence[Channel] = ()
 
     def between(self, here: int, there: int) -> bool:
         return (here in self.inside) != (there in self.inside)
+
+
+# For each membrane, and each kind of channel in it, how many are open in each place beside it.
+type OpenChannels = list[list[dict[int, int]]]
 
 
 class Connected:
     """Places that keep their contents, joined to their neighbours.
 
     `moves` holds the chance, in one tick, of taking each connection from a place. That chance, and
-    those of passing a membrane, are the same in both directions. So what only moves ends up spread
-    evenly, wherever the membranes are.
+    those of passing a membrane or a channel, are the same in both directions. So what only moves
+    ends up spread evenly, wherever the membranes are.
     """
 
     def __init__(
@@ -194,12 +217,17 @@ class Connected:
         most = max(map(len, self._neighbours))
         if moves.highest * most > 1000:
             raise ValueError(f"with {most} connections, a chance can be at most {1000 // most}")
-        self._membranes = {
+        self._membranes = membranes
+        self._crossed = {  # which membranes lie between two neighbours
             (here, there): crossed
             for here, neighbours in enumerate(self._neighbours)
             for there in neighbours
-            if (crossed := [m for m in membranes if m.between(here, there)])
+            if (crossed := [i for i, m in enumerate(membranes) if m.between(here, there)])
         }
+        self._beside = [  # the places on either side of each membrane
+            sorted({here for (here, _), crossed in self._crossed.items() if i in crossed})
+            for i in range(len(membranes))
+        ]
 
     def within(self, places: Sequence[int]) -> Contents:
         return Together([self.stores[place] for place in places])
@@ -219,13 +247,38 @@ class Connected:
         self.stores[where].remove(particle)
         self.total -= 1
 
-    def _turned_back(self, particle: Protein, here: int, there: int, rng: random.Random) -> bool:
-        return any(
-            int(rng.random() * 1000) >= membrane.passes.of(particle)
-            for membrane in self._membranes.get((here, there), ())
-        )
+    def _open_channels(self) -> OpenChannels:
+        return [
+            [
+                {place: self.stores[place].count(channel.is_open) for place in places}
+                for channel in membrane.channels
+            ]
+            for membrane, places in zip(self._membranes, self._beside, strict=True)
+        ]
+
+    def _turned_back(
+        self,
+        particle: Protein,
+        here: int,
+        there: int,
+        open_channels: OpenChannels,
+        rng: random.Random,
+    ) -> bool:
+        for i in self._crossed.get((here, there), ()):
+            membrane = self._membranes[i]
+            if int(rng.random() * 1000) < membrane.passes.of(particle):
+                continue
+            # Each open channel at either end is another chance to get through.
+            blocked = 1.0
+            for channel, count in zip(membrane.channels, open_channels[i], strict=True):
+                if number := count[here] + count[there]:
+                    blocked *= (1 - channel.passes.of(particle) / 1000) ** number
+            if blocked == 1 or rng.random() < blocked:
+                return True
+        return False
 
     def move(self, rng: random.Random) -> Mapping[int, list[Protein]]:
+        open_channels = self._open_channels()
         found: list[list[Protein]] = [[] for _ in self.stores]
         moved: list[tuple[Protein, int, int]] = []
         for place, store in enumerate(self.stores):
@@ -238,7 +291,7 @@ class Connected:
                     # Each neighbour has an equal share of the numbers below 1,000.
                     which = int(rng.random() * 1000) // chance
                     if which < len(neighbours) and not self._turned_back(
-                        particle, place, neighbours[which], rng
+                        particle, place, neighbours[which], open_channels, rng
                     ):
                         there = neighbours[which]
                         moved.append((particle, place, there))

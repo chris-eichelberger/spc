@@ -23,7 +23,7 @@ CONSTANTS = {
     "all_cities": 15, "w_numerator": 2, "w_denominator": 100,
     "breeding_chance_wolf": 100,
     "speed": 1000,
-    "bind": 500, "react": 20, "release": 30,
+    "bind": 500, "react": 20, "release": 30, "break_down": 300,
 }  # fmt: skip
 
 
@@ -64,7 +64,7 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
         counts[path.stem] = len(rules)
         assert parse_program(format_program(rules)) == rules
     assert counts == {
-        "cell": 1,
+        "cell": 1, "channel": 2,
         "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
         "nand_cofactor": 1, "oscillator": 1, "predation": 4, "tsp": 3,
         "two_cells": 2,

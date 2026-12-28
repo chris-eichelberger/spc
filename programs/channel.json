@@ -1,0 +1,40 @@
+{
+  "enzymes": "channel.spc",
+  "seed": 1,
+  "ticks": 1000,
+  "places": 144,
+  "conserve_mass": true,
+  "space": {
+    "layout": "hexagons",
+    "width": 12,
+    "moves_per_1000": { "others": 100, "receptor": 0, "esterase": 0 },
+    "regions": {
+      "outside": { "y": [0, 5] },
+      "cell": { "y": [6, 11] },
+      "surface": { "just_outside": "cell" }
+    },
+    "membranes": [
+      {
+        "around": "cell",
+        "passes_per_1000": { "others": 0 },
+        "channels": [
+          {
+            "open": "bound(receptor(), acetylcholine())",
+            "passes_per_1000": { "others": 0, "sodium": 250 }
+          }
+        ]
+      }
+    ]
+  },
+  "constants": { "acetylcholine": 100, "bind": 300, "release": 100, "break_down": 300 },
+  "infuse": [
+    { "copies": 500, "particles": ["sodium()"], "region": "outside" },
+    { "copies": "$acetylcholine", "particles": ["acetylcholine()"], "region": "outside" },
+    { "copies": 24, "particles": ["receptor()", "esterase()"], "region": "surface" }
+  ],
+  "observe": [
+    { "name": "acetylcholine", "count": "acetylcholine()" },
+    { "name": "open channels", "count": "bound(receptor(), _)" },
+    { "name": "sodium in the cell", "count": "sodium()", "region": "cell" }
+  ]
+}

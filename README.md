@@ -5,9 +5,9 @@
 Computation by large populations of small, tree-shaped programs ("enzymes") that bind, transform and
 release data particles, loosely inspired by how proteins interact in a cell.
 
-This is a Python rewrite of a Java research project (2004–2010). It can run simulations in a single
-compartment; diffusion between compartments is still to come. [PLAN.md](PLAN.md) has the review of the
-original and the phased plan.
+This is a Python rewrite of a Java research project (2004–2010). It can run simulations that are
+well mixed, or spread over connected places with diffusion, membranes and channels. [PLAN.md](PLAN.md) has the
+review of the original and the phased plan.
 
 ## Who wrote this
 
@@ -49,8 +49,7 @@ uv run spc plot runs/nand-001
 - [docs/changes-since-2009.md](docs/changes-since-2009.md): how this differs from the Java version
 - [docs/results-since-2009.md](docs/results-since-2009.md): which of the 2009 results still stand
 - `programs/`: example programs. NAND, Fibonacci, TSP, predation, an oscillator, two neighbouring cells, a cell that
-  traps sugar and three
-  reaction-rate experiments, all ready to run.
+  traps sugar, a channel opened by a nerve signal and three reaction-rate experiments, all ready to run.
 
 ## Development
 

@@ -18,7 +18,7 @@ and predation conserves energy and gives Lotka-Volterra cycles. The [recommendat
 says when to use each.
 
 **Next:** Phase 5, space, is under way. Places can keep their contents, on a line, in hexagons or in stacked layers, and particles diffuse between
-them as theory predicts. Membranes let only some of them through. Channels come next.
+them as theory predicts. Membranes let only some of them through. Channels in them can be opened and closed by reactions. The programs of Phase 5's step 4 come next.
 
 ## 1. What the project was
 
@@ -544,7 +544,7 @@ mass (finding 5). If each particle moves independently, more leave the fuller si
 there. The average flow is the same as diffusion down a gradient, and nothing is created or lost. Giving
 each connection the same chance in both directions makes the resting state uniform, whatever the layout.
 
-**Steps** (1 and 3 are done, and 2 except for channels)
+**Steps** (1 to 3 are done)
 1. Places that persist, with connections laid out as a line, a sheet, stacked layers, or all to all. All to all must reproduce
    today's results, so every current program and test carries over.
 2. Movement per species, then membranes, then channels.
@@ -598,7 +598,7 @@ can stand for one that has, and that holds proteins of its own.
 
   The small gap in the middle is real, about 1 in 300. The derivation treats the contents of each place as independent.
 
-**Channels (designed, not built).** `nand.tex` wants filters on what enters and leaves a cell, that respond to "changes in the
+**Channels (done, in [docs/configuration.md](docs/configuration.md#channels)).** `nand.tex` wants filters on what enters and leaves a cell, that respond to "changes in the
 near-membrane environments". The 2009 code reads settings for them, but the step that would move particles was never written.
 
 *The idea:* a real channel is a protein in the membrane, so make it a particle beside one. Whether it is open depends on its
@@ -609,7 +609,7 @@ enzyme channel():
   keep     signal()
   when     chance($bind, 1000)
   hold
-  when     chance($let_go, 1000)
+  when     chance($release, 1000)
   release
 ```
 
@@ -640,7 +640,7 @@ The membrane's settings say which form is open, and what it lets through:
   nothing, which real channels can't. That takes a pump, which spends energy: a later step, and a use for `conserve_energy`.
 - *Left out:* a real channel passes few particles at once, so it can be full. Here each particle has its own chance.
 
-*Tried* in a throwaway script, with a cell of 16 places, 2 channels in each of the 18 places around it, and signals that stay outside. After
+*Tried* in a throwaway script before building, with a cell of 16 places, 2 channels in each of the 18 places around it, and signals that stay outside. After
 the channels settled, 512 ions were added outside. Derived from the rules, then measured in 16 runs:
 
 | Signals | Share of channels open | Ions inside after 50 ticks | After 400 (even spread is 56.9) |
@@ -655,7 +655,12 @@ the channels settled, 512 ions were added outside. Derived from the rules, then 
 - With channels fixed open, the contents of every place fitted the exact prediction in all 32 runs.
 - More signals open more channels, but never more than 3 in 4 here, as a channel also lets go (300 / (300 + 100)).
 
-*To build:* the two kinds of region, `channels` on a membrane, an example program, and tests of the table above.
+*Checked once built* (`programs/channel.json`: acetylcholine from a nerve opens channels that let sodium into a muscle cell):
+- With channels fixed open, in a membrane that also leaks, the contents of every place fit the exact prediction. An even spread stays even.
+- Without the enzyme that breaks the signal down, the channels open as often as derived. Sodium in the cell was up to 4% less than
+  derived at first, and the same later. The derivation uses the average number of open channels, while real ones open and close at random.
+  Worked out from the openings that really happened, the sodium agrees.
+- With that enzyme, the channels shut for good, and the sodium stays though it is not evenly spread.
 
 **Why hexagons and stacked layers (decided).** Particles in a cell spread equally in all directions, but on a grid they favour
 its axes. I grew a patch from one point, with slow movement (0.01) and 10% growth per tick, and compared its longest and shortest

@@ -3,6 +3,7 @@
 import random
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import partial
 from typing import Protocol
 
 from spc.protein import Protein
@@ -22,6 +23,10 @@ class Observer(Protocol):
         ...
 
 
+def fits(pattern: Pattern, particle: Protein) -> bool:
+    return match_pattern(pattern, particle, {}, _UNUSED) is not None
+
+
 @dataclass(frozen=True, slots=True)
 class CountObserver:
     """How many particles fit a pattern."""
@@ -30,10 +35,7 @@ class CountObserver:
     pattern: Pattern
 
     def measure(self, store: Contents) -> int:
-        def fits(particle: Protein) -> bool:
-            return match_pattern(self.pattern, particle, {}, _UNUSED) is not None
-
-        return store.count(fits)
+        return store.count(partial(fits, self.pattern))
 
 
 class _ValueObserver:

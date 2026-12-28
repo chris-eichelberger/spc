@@ -19,7 +19,7 @@ from spc.language import parse_particle, parse_program
 from spc.mass import Masses
 from spc.protein import Protein
 from spc.runner import Simulation, load
-from spc.space import Chances, Connected, Layout, Membrane
+from spc.space import Chances, Channel, Connected, Layout, Membrane
 from spc.storage import ExactCounts
 
 ROOT = Path(__file__).parent.parent
@@ -124,6 +124,18 @@ def test_regions() -> None:
     assert Layout(2, 2, 3).region(z=(1, 1)) == (4, 5, 6, 7)
     with pytest.raises(ValueError, match="does not fit"):
         Layout(5).region((3, 5))
+
+
+def test_the_edges_of_a_region() -> None:
+    #  0   1   2   3
+    #    4   5   6   7
+    #  8   9  10  11
+    layout = Layout(4, 3)
+    region = (5, 6, 9, 10)
+    assert layout.just_outside(region) == (1, 2, 3, 4, 7, 8, 11)
+    assert layout.just_inside(region) == region
+    assert layout.just_inside((0, 1, 2, 3, 4, 5, 6, 7)) == (4, 5, 6, 7)
+    assert layout.just_inside(range(12)) == layout.just_outside(range(12)) == ()
 
 
 # --- movement
@@ -257,6 +269,167 @@ def test_what_cannot_pass_stays_on_its_side() -> None:
     outside = space.within([3, 4, 5])
     assert outside.count(A.__eq__) == outside.count(held.__eq__) == 0
     assert outside.count(free.__eq__) == pytest.approx(100, abs=30)
+
+
+# --- channels
+
+
+GATE, SHUT = Protein("gate"), Protein("shut")
+
+
+def with_gates(gates: dict[int, int], leak: int, passes: int) -> tuple[Layout, Connected]:
+    """A cell whose membrane has gates in some places. A place inside 14 touches only the cell."""
+    layout = Layout(6, 6)
+    cell = frozenset(layout.region((1, 4), (1, 4)))
+    channel = Channel(GATE.__eq__, Chances(passes))
+    membrane = Membrane(cell, Chances(leak), [channel])
+    space = Connected(layout, Chances(150, {"gate": 0, "shut": 0}), ExactCounts, [membrane])
+    for place, number in gates.items():
+        space.add(GATE, number, [place], random.Random(0))
+        space.add(SHUT, 5, [place], random.Random(0))
+    return layout, space
+
+
+def test_passing_channels_follows_from_their_chances() -> None:
+    """Gates outside, inside, and on both sides of a connection, in a membrane that leaks a bit."""
+    gates = {1: 1, 7: 2, 24: 3, 28: 1}
+    layout, space = with_gates(gates, leak=50, passes=250)
+    cell = set(layout.region((1, 4), (1, 4)))
+
+    def passes(here: int, there: int) -> float:
+        if (here in cell) == (there in cell):
+            return 1
+        return 1 - 0.95 * 0.75 ** (gates.get(here, 0) + gates.get(there, 0))
+
+    rng = random.Random(3)
+    copies = 40_000
+    space.add(A, copies, [1], rng)
+    expected = [0.0] * layout.places
+    expected[1] = copies
+    for _ in range(25):
+        space.move(rng)
+        expected = [
+            n + 0.15 * sum(passes(p, q) * (expected[q] - expected[p]) for q in layout.neighbours(p))
+            for p, n in enumerate(expected)
+        ]
+    assert fits_expectation(contents(space), expected)
+
+
+def test_channels_do_not_disturb_an_even_spread() -> None:
+    layout, space = with_gates({1: 1, 7: 2, 24: 3}, leak=0, passes=400)
+    rng = random.Random(4)
+    for place in range(layout.places):
+        space.add(A, 500, [place], rng)
+    for _ in range(60):
+        space.move(rng)
+    assert fits_expectation(contents(space), [500] * layout.places)
+
+
+def test_a_channel_works_only_beside_its_membrane() -> None:
+    _, space = with_gates({14: 50}, leak=0, passes=1000)  # in the middle of the cell
+    rng = random.Random(5)
+    space.add(A, 500, [14], rng)
+    for _ in range(50):
+        space.move(rng)
+    cell = space.within(space.layout.region((1, 4), (1, 4)))
+    assert cell.count(A.__eq__) == 500
+
+
+CHANNEL_CONSTANTS = {"bind": 300, "release": 100, "break_down": 0}
+
+
+def sodium(job: tuple[int, int]) -> list[tuple[int, int]]:
+    """Open channels, and sodium in the cell, every 50 ticks."""
+    signals, seed = job
+    layout = Layout(12, 12)
+    cell = layout.region(y=(6, 11))
+    rules = parse_program((ROOT / "programs/channel.spc").read_text(), CHANNEL_CONSTANTS)
+    is_open = Protein("bound", Protein("receptor"), Protein("acetylcholine")).__eq__
+    membrane = Membrane(
+        frozenset(cell), Chances(0), [Channel(is_open, Chances(0, {"sodium": 250}))]
+    )
+    space = Connected(layout, Chances(100, {"receptor": 0}), ExactCounts, [membrane])
+    made = Compartment(rules, space, random.Random(seed))
+    for place in layout.just_outside(cell):
+        made.add(Protein("receptor"), 2, [place])
+    outside = layout.region(y=(0, 5))
+    made.add(Protein("acetylcholine"), signals, outside)
+    made.add(Protein("sodium"), 500, outside)
+    found = []
+    for tick in range(1, 401):
+        made.tick()
+        if tick % 50 == 0:
+            inside = space.within(cell).count(Protein("sodium").__eq__)
+            found.append((space.contents.count(is_open), inside))
+    return found
+
+
+def expected_sodium(signals: int) -> list[tuple[float, float]]:
+    """The same, worked out from the rules with nothing fitted.
+
+    It uses the average number of open channels. As they really open and close at random, slightly
+    less sodium gets in at first, by up to 4%.
+    """
+    layout = Layout(12, 12)
+    cell = frozenset(layout.region(y=(6, 11)))
+    surface = layout.just_outside(tuple(cell))
+    signal = [0 if place in cell else signals / 72 for place in range(144)]
+    ions = [0 if place in cell else 500 / 72 for place in range(144)]
+    is_open = dict.fromkeys(surface, 0.0)  # the share of receptors
+    rows = []
+    for tick in range(1, 401):
+        new = list(ions)
+        for here in surface:
+            passes = 1 - (1 - 0.25 * is_open[here]) ** 2
+            for there in cell.intersection(layout.neighbours(here)):
+                flow = 0.1 * passes * (ions[here] - ions[there])
+                new[here] -= flow
+                new[there] += flow
+        within_sides = spread(layout, 0.1, ions, [(cell, 0)])
+        ions = [a + b - c for a, b, c in zip(new, within_sides, ions, strict=True)]
+        signal = spread(layout, 0.1, signal, [(cell, 0)])
+        for place in surface:
+            # The scarcer of the receptors ready to bind and the signals there sets how many do.
+            p = 0.3 * (1 - is_open[place])
+            ready = [2 * p * (1 - p) + p * p, p * p]
+            none = math.exp(-signal[place])
+            bound = ready[0] * (1 - none) + ready[1] * (1 - none - signal[place] * none)
+            change = bound - 0.1 * 2 * is_open[place]
+            signal[place] -= change
+            is_open[place] += change / 2
+        if tick % 50 == 0:
+            rows.append((2 * sum(is_open.values()), sum(ions[place] for place in cell)))
+    return rows
+
+
+def test_a_signal_opens_channels_as_theory_predicts() -> None:
+    doses, runs = (0, 20, 60, 200), 12
+    with ProcessPoolExecutor(12) as pool:
+        found = list(pool.map(sodium, itertools.product(doses, range(runs))))
+    for i, dose in enumerate(doses):
+        mine = found[i * runs : (i + 1) * runs]
+        for step, expected in enumerate(expected_sodium(dose)):
+            for which in (0, 1):
+                values = [run[step][which] for run in mine]
+                error = statistics.stdev(values) / math.sqrt(runs)
+                assert statistics.mean(values) == pytest.approx(
+                    expected[which], abs=4 * error + 0.04 * expected[which]
+                )
+
+
+def test_breaking_down_the_signal_closes_the_channels() -> None:
+    path = ROOT / "programs/channel.json"
+    rows = list(load(path, parse_config(path.read_text())).rows())
+    signals = [(row["acetylcholine"] or 0) + (row["open channels"] or 0) for row in rows]
+    gone = signals.index(0)
+    assert max(row["open channels"] or 0 for row in rows) > 3
+    assert gone < len(rows) - 100
+    trapped = {row["sodium in the cell"] for row in rows[gone + 1 :]}
+    assert len(trapped) == 1  # none leaves, though it is not spread evenly
+    assert 50 < (trapped.pop() or 0) < 200
+
+
+# --- a cell that traps sugar
 
 
 def sugar(seed: int) -> list[tuple[int, int, int]]:
@@ -424,6 +597,54 @@ def test_regions_say_where_to_start_and_where_to_look() -> None:
         (
             {"membranes": [{"around": "top", "passes_per_1000": {"others": 0, "Z": 1}}]},
             "space.membranes[0]: no particle in this run is labelled Z",
+        ),
+        (
+            {
+                "membranes": [
+                    {
+                        "around": "top",
+                        "passes_per_1000": {"others": 0},
+                        "channels": [{"open": "gate()", "passes_per_1000": {"others": 5}}],
+                    }
+                ]
+            },
+            "space.membranes[0].channels[0].open: no particle in this run is labelled gate",
+        ),
+        (
+            {
+                "membranes": [
+                    {
+                        "around": "top",
+                        "passes_per_1000": {"others": 0},
+                        "channels": [{"open": "A(", "passes_per_1000": {"others": 5}}],
+                    }
+                ]
+            },
+            "space.membranes[0].channels[0].open: line 1",
+        ),
+        (
+            {
+                "membranes": [
+                    {
+                        "around": "top",
+                        "passes_per_1000": {"others": 0},
+                        "channels": [{"open": "A()", "passes_per_1000": {"others": 5, "Z": 5}}],
+                    }
+                ]
+            },
+            "space.membranes[0].channels[0]: no particle in this run is labelled Z",
+        ),
+        (
+            {"regions": {"corner": {"just_inside": "top"}, "top": {}}},
+            "space: regions.corner: there is no region 'top' listed before it",
+        ),
+        (
+            {"regions": {"top": {}, "corner": {"just_outside": "top"}}},
+            "space.regions.corner: has no places",
+        ),
+        (
+            {"regions": {"top": {}, "corner": {"x": [0, 0], "just_outside": "top"}}},
+            "give 'just_inside' or 'just_outside' alone",
         ),
     ],
 )
