@@ -369,3 +369,52 @@ def test_conserving_mass(tmp_path: Path) -> None:
 def test_mistakes_about_mass(changes: dict[str, object], message: str) -> None:
     with pytest.raises(ConfigError, match=message):
         simulation(**changes)
+
+
+def test_conserving_energy(tmp_path: Path) -> None:
+    source = "enzyme work(): consume energy(1) emit energy(0)"
+    changes: dict[str, object] = {
+        "constants": {"sun": 4},
+        "infuse": [
+            {"copies": 10, "particles": ["energy(1)"]},
+            {"copies": 3, "particles": ["work()"]},
+        ],
+        "observe": [],
+        "places": 1,
+    }
+    free = Simulation(parse_config(json.dumps(BASE | changes)), source)
+    (tmp_path / "free").mkdir()
+    assert run_to_folder(free, tmp_path / "free")["energy"] is None
+
+    changes |= {"conserve_energy": True, "light": "$sun"}
+    kept = Simulation(parse_config(json.dumps(BASE | changes)), source)
+    (tmp_path / "kept").mkdir()
+    summary = run_to_folder(kept, tmp_path / "kept")
+    # Three are spent in each of 10 ticks, and light rewinds them all in the next.
+    assert summary["reactions"] == {"work": 30}  # light is not a reaction
+    assert summary["energy"] == {"first": 10, "last": 7, "light": 27, "heat": 30}
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"light": 5}, "no effect unless 'conserve_energy' is true"),
+        ({"conserve_energy": True, "light": -1}, "light: should be a whole number"),
+        ({"conserve_energy": True, "light": "$sun"}, "light: no value was given for $sun"),
+        (
+            {"conserve_energy": True, "infuse": [{"copies": 1, "particles": ["energy(-1)"]}]},
+            "infuse[0].particles[0]: energy(-1) should hold one integer",
+        ),
+    ],
+)
+def test_mistakes_about_energy(changes: dict[str, object], message: str) -> None:
+    with pytest.raises(ConfigError) as error:
+        simulation(**changes)
+    assert message in str(error.value)
+
+
+def test_an_enzyme_cannot_be_called_energy() -> None:
+    changes = {"conserve_energy": True, "infuse": [{"copies": 1, "particles": ["A(1)"]}]}
+    config = parse_config(json.dumps(BASE | changes))
+    with pytest.raises(ConfigError, match="energy is a spring"):
+        Simulation(config, "enzyme energy(): consume A(_)")

@@ -22,7 +22,7 @@ CONSTANTS = {
     "all_cities": 15, "w_numerator": 2, "w_denominator": 100,
     "edible_grass_level": 30, "food_value_of_grass": 30, "sheep_dmr": 1, "wolf_dmr": 1,
     "initial_sheep_energy": 4, "initial_wolf_energy": 20, "reproduction_chance_sheep": 100,
-    "reproduction_chance_wolf": 100, "hunting_chance_wolf": 100, "food_value_of_sheep": 20,
+    "reproduction_chance_wolf": 100, "hunting_chance_wolf": 100,
     "bind": 500, "react": 20, "release": 30,
 }  # fmt: skip
 
@@ -206,20 +206,37 @@ def test_tsp_run_uses_the_right_distances() -> None:
 @pytest.mark.parametrize(
     ("enzyme", "particles", "emitted"),
     [
-        ("grass_grows", ["grass(29)"], ["grass(30)"]),
-        ("grass_grows", ["grass(30)"], None),
-        ("sheep_graze", ["grass(30)", "sheep(4)"], ["grass(0)", "sheep(33)"]),
-        ("sheep_graze", ["grass(29)", "sheep(4)"], None),
-        ("sheep_reproduce", ["sheep(4)", "sheep(9)"], ["sheep(1)", "sheep(4)", "sheep(6)"]),
-        ("sheep_reproduce", ["sheep(2)", "sheep(9)"], None),
-        ("sheep_die", ["sheep(0)"], []),
-        ("sheep_die", ["sheep(1)"], None),
-        ("sheep_live", ["sheep(4)"], ["sheep(3)"]),
-        ("wolf_prey", ["sheep(4)", "wolf(20)"], ["wolf(39)"]),
-        ("wolf_reproduce", ["wolf(20)", "wolf(20)"], ["wolf(20)", "wolf(9)", "wolf(9)"]),
-        ("wolf_die", ["wolf(0)"], []),
-        ("wolf_live", ["wolf(20)"], ["wolf(19)"]),
-        ("wolf_live", ["wolf(0)"], None),
+        (
+            "grass_grows",
+            ["energy(1)", "grass(energy(29))"],
+            ["energy(0)", "grass(energy(30))"],
+        ),
+        ("grass_grows", ["energy(0)", "grass(energy(29))"], None),
+        ("grass_grows", ["energy(1)", "grass(energy(30))"], None),
+        (
+            "sheep_graze",
+            ["grass(energy(30))", "sheep(energy(4))"],
+            ["grass(energy(0))", "sheep(energy(33))"],
+        ),
+        ("sheep_graze", ["grass(energy(29))", "sheep(energy(4))"], None),
+        (
+            "sheep_reproduce",
+            ["sheep(energy(4))", "sheep(energy(9))"],
+            ["sheep(energy(1))", "sheep(energy(4))", "sheep(energy(6))"],
+        ),
+        ("sheep_reproduce", ["sheep(energy(2))", "sheep(energy(9))"], None),
+        ("sheep_die", ["sheep(energy(0))"], []),
+        ("sheep_die", ["sheep(energy(1))"], None),
+        ("sheep_live", ["sheep(energy(4))"], ["sheep(energy(3))"]),
+        ("wolf_prey", ["sheep(energy(4))", "wolf(energy(20))"], ["wolf(energy(23))"]),
+        (
+            "wolf_reproduce",
+            ["wolf(energy(20))", "wolf(energy(20))"],
+            ["wolf(energy(20))", "wolf(energy(9))", "wolf(energy(9))"],
+        ),
+        ("wolf_die", ["wolf(energy(0))"], []),
+        ("wolf_live", ["wolf(energy(20))"], ["wolf(energy(19))"]),
+        ("wolf_live", ["wolf(energy(0))"], None),
     ],
 )
 def test_predation(enzyme: str, particles: list[str], emitted: list[str] | None) -> None:

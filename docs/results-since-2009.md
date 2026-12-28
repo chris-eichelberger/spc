@@ -160,14 +160,18 @@ uv run spc sweep programs/tsp.json --runs 60 --plot
 balance, but **both species had died out.** The log lists every birth and death, and they add up to no sheep at tick 434 and no
 wolves at tick 1832, the very ticks at which each count stuck at 7.
 
-**Now:** wolves and sheep live together and keep swinging. In 20 runs of 1,200 ticks neither died out. The fewest seen
-were 36 sheep and 13 wolves, so a much longer run could still lose the wolves by chance.
+**Now:** wolves and sheep live together. In 20 runs of 1,200 ticks neither died out. The sheep boom first, then the wolves
+increase over about 500 ticks, and both level off. The fewest seen were 58 sheep and 21 wolves, and after tick 600 never under 139
+wolves. By the end wolves outnumber sheep, about 210 to 130, which is not like nature.
 
-**Verdict:** the 2009 run shows a collapse, not a balance. Three things changed:
+**Verdict:** the 2009 run shows a collapse, not a balance. Four things changed:
 - *Plenty of enzymes.* With 10 of each, only a fixed number of animals can act per tick, however many there are. Now
   each animal has a steady chance of eating or ageing.
 - *Less hunting.* At the 2009 chance of 25%, the corrected program lost every wolf within 300 ticks in 20 of 20
-  runs. It now uses 10%.
+  runs, before energy was conserved. It now uses 10%.
+- *Energy must come from somewhere.* In 2009 grass grew from nothing, and a wolf gained 20 units whatever its sheep held.
+  Now light feeds the grass, and a wolf gets what the sheep had. A lamb is born with 30 units, not 4, because
+  tiny lambs made poor meals and the wolves starved.
 - *An animal with no energy can only die.* In 2009 it could also go on living, still at zero.
 
 These settings were chosen so that both survive. That they can is a result; that they do is not a prediction.

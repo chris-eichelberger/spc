@@ -144,6 +144,19 @@ If a run [conserves mass](configuration.md#conserving-mass), a reaction also tak
 particles to make up any difference in mass. You don't write this in the rule. Without enough spares in the same place, the
 reaction fails, or a bound enzyme goes on holding.
 
+## Energy
+
+If a run [conserves energy](configuration.md#conserving-energy), `energy(n)` is a spring holding n units, and a rule must
+get its energy from something it consumes:
+
+```text
+enzyme grass_grows():
+  consume  grass(energy(e))  energy(1)
+  emit     grass(energy(e + 1))  energy(0)
+```
+
+A reaction that would create energy, or take a spring below 0, fails. Otherwise `energy` is a label like any other.
+
 ## Enzymes are particles too
 
 An enzyme particle is its rule's name and parameters. One rule can serve many enzymes: `nand(0, 1)` and

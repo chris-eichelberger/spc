@@ -1,4 +1,5 @@
 import random
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 
@@ -6,6 +7,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from spc.energy import energy_of, total_energy
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import parse_particle, parse_program
 from spc.mass import SPARE, Masses
@@ -220,6 +222,38 @@ def test_mass_never_changes(source: str, seed: int, places: int, spares: int) ->
             # It never takes spares only to give them back.
             assert SPARE not in reaction.consumed or SPARE not in reaction.emitted
         assert made.store.sum(made.masses.of) == total
+
+
+def with_springs(source: str) -> str:
+    """The same program, but each B is now a free spring and each C holds one."""
+    value = r"((?:\(\w+ \+ 1\) & 3)|\w+)"
+    source = re.sub(rf"\bB\({value}\)", r"energy(\1)", source)
+    return re.sub(rf"\bC\({value}\)", r"C(energy(\1))", source)
+
+
+@settings(max_examples=150)
+@given(
+    programs(),
+    st.integers(0, 2**32),
+    st.integers(1, 40),
+    st.integers(0, 60),
+    st.booleans(),
+)
+def test_only_light_adds_energy(
+    source: str, seed: int, places: int, light: int, conserve_mass: bool
+) -> None:
+    start = {f"{name}({n})": 4 for name in ("A", "energy", *ENZYMES) for n in range(3)}
+    start |= {f"C(energy({n}))": 4 for n in range(3)}
+    made = compartment(with_springs(source), start | {"spare()": 100}, places, seed)
+    made.conserve_energy, made.light = True, light
+    made.masses = Masses(made.rules) if conserve_mass else None
+    first = made.store.sum(energy_of)
+    for _ in range(8):
+        for _, reaction in made.tick():
+            gained = total_energy(reaction.emitted) - total_energy(reaction.consumed)
+            assert gained == 1 if reaction.kind == "light" else gained <= 0
+        assert made.store.sum(energy_of) == first + made.absorbed - made.heat
+    assert made.absorbed <= 8 * light
 
 
 @settings(max_examples=150)

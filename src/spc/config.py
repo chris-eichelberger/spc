@@ -32,14 +32,15 @@ def _check_constant_name(name: object) -> object:
     return name
 
 
-def _check_copies(copies: object) -> object:
-    is_constant = isinstance(copies, str) and re.fullmatch(r"\$[A-Za-z][A-Za-z0-9_]*", copies)
-    if not is_constant and (type(copies) is not int or copies < 0):
+def _check_amount(amount: object) -> object:
+    is_constant = isinstance(amount, str) and re.fullmatch(r"\$[A-Za-z][A-Za-z0-9_]*", amount)
+    if not is_constant and (type(amount) is not int or amount < 0):
         raise ValueError('should be a whole number, or a constant such as "$scale"')
-    return copies
+    return amount
 
 
 type ConstantName = Annotated[str, BeforeValidator(_check_constant_name)]
+type Amount = Annotated[int | str, BeforeValidator(_check_amount)]
 
 
 class _Section(BaseModel):
@@ -47,7 +48,7 @@ class _Section(BaseModel):
 
 
 class Infusion(_Section):
-    copies: Annotated[int | str, BeforeValidator(_check_copies)]
+    copies: Amount
     particles: Annotated[list[str], Field(min_length=1)]
 
 
@@ -79,6 +80,8 @@ class Config(_Section):
     infuse: Annotated[list[Infusion], Field(min_length=1)]
     conserve_mass: bool = False
     masses: dict[ConstantName, Annotated[int, Field(ge=1)]] = {}
+    conserve_energy: bool = False
+    light: Amount = 0
     observe: list[Observation] = []
     observe_every: Annotated[int, Field(ge=1)] = 1
     limits: LimitSettings = LimitSettings()
@@ -87,6 +90,12 @@ class Config(_Section):
     def _masses_are_used(self) -> Self:
         if self.masses and not self.conserve_mass:
             raise ValueError("'masses' has no effect unless 'conserve_mass' is true")
+        return self
+
+    @model_validator(mode="after")
+    def _light_is_used(self) -> Self:
+        if self.light and not self.conserve_energy:
+            raise ValueError("'light' has no effect unless 'conserve_energy' is true")
         return self
 
     @model_validator(mode="after")

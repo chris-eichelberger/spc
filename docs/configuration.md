@@ -30,6 +30,8 @@ A run is described by a JSON file, which names a file of enzymes written in the
 | `constants` | Optional. Integers used as `$name` in the enzymes, `copies`, `particles` and `observe`. |
 | `observe` | Optional. What to measure, described below. |
 | `observe_every` | Optional. Measure only every so many ticks. The start and end are always measured. |
+| `conserve_mass`, `masses` | Optional. [No reaction can create or destroy mass](#conserving-mass). |
+| `conserve_energy`, `light` | Optional. [Only light can add energy](#conserving-energy). |
 | `limits` | Optional, described below. |
 
 Unknown settings, wrong types and mistakes in particles or patterns are reported before the run starts.
@@ -42,7 +44,7 @@ Each entry in `observe` has a name and one measurement:
 "observe": [
   { "name": "tours", "count": "tour(...)" },
   { "name": "shortest tour", "minimum": "tour(length, ...)" },
-  { "name": "wolf energy", "sum": "wolf(energy)" }
+  { "name": "wolf energy", "sum": "wolf(energy(e))" }
 ]
 ```
 
@@ -101,6 +103,33 @@ most a program could ever have borrowed at once is always enough. To see what fe
 ```bash
 uv run spc sweep programs/fibonacci.json --vary spare=500,1000,1500,2000,3500
 ```
+
+## Conserving energy
+
+```json
+"conserve_energy": true,
+"light": 300,
+"infuse": [ { "copies": 1000, "particles": ["energy(1)"] } ]
+```
+
+With `conserve_energy`, no reaction can create energy. It is off unless you ask for it, and works with or without
+`conserve_mass`.
+
+**What holds energy.** `energy(n)` is a spring holding n units, alone or inside another particle: `sheep(energy(30))`
+holds 30. Winding a spring changes its shape and not its parts, so it weighs the same whatever n is. Plain integers are
+only records and hold nothing. `n` must be an integer, 0 or more.
+
+**How reactions balance.**
+- If the products hold less energy than what was consumed, the difference is lost as heat.
+- If they would hold more, or any spring would go below 0, the reaction fails.
+
+**Light** is the only way in. In each tick this many packets land in places at random. After the enzymes there have had
+their turns, each packet winds one free `energy(0)` up to `energy(1)`. Packets that find none are wasted. Rules can then
+use `energy(1)` for whatever needs energy, and give back `energy(0)`, much as cells use ATP and give back ADP. `light` can
+be a constant, such as `"$light"`, so that a sweep can vary it.
+
+`summary.json` reports the energy at the start and end, the light absorbed and the heat lost. Start + light - heat is
+always the end.
 
 ## Limits
 

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from spc.config import parse_config
+from spc.energy import SLACK
 from spc.engine import Compartment
 from spc.language import parse_program
 from spc.protein import Protein
@@ -127,9 +128,9 @@ def test_wolves_and_sheep_live_together() -> None:
         for rows in pool.map(predation, range(8)):
             assert min(row["sheep"] for row in rows) >= 10
             assert min(row["wolves"] for row in rows) >= 10
-            # In the first 300 ticks, a boom in sheep feeds one in wolves.
+            # A boom in sheep feeds one in wolves.
             sheep_peak, wolf_peak = (
-                max(rows[:30], key=lambda row: row[name])["tick"] for name in ("sheep", "wolves")
+                max(rows, key=lambda row: row[name])["tick"] for name in ("sheep", "wolves")
             )
             assert sheep_peak < wolf_peak
 
@@ -148,6 +149,23 @@ def expected_speed(enzyme: int, substrate: int, places: int) -> float:
         min(e, s) * p * q
         for e, p in enumerate(share_of(enzyme, places))
         for s, q in enumerate(share_of(substrate, places))
+    )
+
+
+@pytest.mark.parametrize(("light", "springs"), [(300, 300), (50, 1000), (1000, 50)])
+def test_light_is_absorbed_as_predicted(light: int, springs: int) -> None:
+    """In each place, the packets or the slack springs decide, whichever are scarcer."""
+    absorbed = []
+    for seed in range(300):
+        made = Compartment(
+            {}, ExactCounts(), 100, random.Random(seed), conserve_energy=True, light=light
+        )
+        made.add(SLACK, springs)
+        made.tick()
+        absorbed.append(made.absorbed)
+    error = statistics.stdev(absorbed) / math.sqrt(len(absorbed))
+    assert statistics.mean(absorbed) == pytest.approx(
+        expected_speed(light, springs, places=100), abs=4 * error + 1e-9
     )
 
 

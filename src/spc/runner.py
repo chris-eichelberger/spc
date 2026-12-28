@@ -13,6 +13,7 @@ from typing import TypedDict
 
 from spc import __version__
 from spc.config import Config, ConfigError, read_text
+from spc.energy import ENERGY, energy_of
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import ParseError, parse_particle, parse_pattern, parse_program
 from spc.mass import Masses, labels
@@ -28,6 +29,15 @@ class Change(TypedDict):
     last: int | None
 
 
+class EnergyChange(TypedDict):
+    """What is held at the end is what was held at first, plus light, minus heat."""
+
+    first: int
+    last: int
+    light: int  # absorbed
+    heat: int
+
+
 class Summary(TypedDict):
     """What `summary.json` holds."""
 
@@ -37,6 +47,7 @@ class Summary(TypedDict):
     seed: int | None
     particles: int
     mass: Change | None  # None if the run doesn't conserve mass
+    energy: EnergyChange | None  # None if the run doesn't conserve energy
     reactions: dict[str, int]
     searches_cut_short: dict[str, int]
     observed: dict[str, Change]
@@ -79,6 +90,10 @@ class Simulation:
                 masses = Masses(self.rules, config.masses)
             except ValueError as problem:
                 raise ConfigError(f"masses: {problem}") from None
+        if config.conserve_energy and ENERGY in self.rules:
+            raise ConfigError(
+                f"{config.enzymes}: energy is a spring, so no enzyme can have its name"
+            )
         self.compartment = Compartment(
             self.rules,
             store(),
@@ -86,23 +101,21 @@ class Simulation:
             random.Random(config.seed),
             Limits(**config.limits.model_dump()),
             masses,
+            conserve_energy=config.conserve_energy,
+            light=self._amount(config.light, "light"),
         )
 
         known = {label for rule in self.rules.values() for label in labels(rule)}
         for i, infusion in enumerate(config.infuse):
-            copies = infusion.copies
-            if isinstance(copies, str):
-                if copies[1:] not in constants:
-                    raise ConfigError(f"infuse[{i}].copies: no value was given for {copies}")
-                copies = constants[copies[1:]]
-                if copies < 0:
-                    raise ConfigError(f"infuse[{i}].copies: cannot be negative, but is {copies}")
+            copies = self._amount(infusion.copies, f"infuse[{i}].copies")
             for j, text in enumerate(infusion.particles):
                 try:
                     particle = parse_particle(text, self.rules, constants)
                     known.update(str(part.head) for part in particle.walk())
+                    if config.conserve_energy:
+                        energy_of(particle)  # fails if it makes no sense
                     self.compartment.add(particle, copies)
-                except (ParseError, LimitReached) as problem:
+                except (LimitReached, ValueError) as problem:
                     raise ConfigError(f"infuse[{i}].particles[{j}]: {problem}") from None
 
         for label in config.masses:
@@ -123,6 +136,18 @@ class Simulation:
             if self.columns.count(name) > 1:
                 raise ConfigError(f"observe: {name!r} is the name of a built-in column")
 
+    def _amount(self, amount: int | str, setting: str) -> int:
+        """A number from the configuration, or the constant it names."""
+        if isinstance(amount, int):
+            return amount
+        constants = self.config.constants
+        if amount[1:] not in constants:
+            raise ConfigError(f"{setting}: no value was given for {amount}")
+        value = constants[amount[1:]]
+        if value < 0:
+            raise ConfigError(f"{setting}: cannot be negative, but is {value}")
+        return value
+
     @property
     def store(self) -> Storage:
         return self.compartment.store
@@ -132,6 +157,11 @@ class Simulation:
         """The mass of everything there is, or None if the run doesn't conserve mass."""
         masses = self.compartment.masses
         return None if masses is None else self.store.sum(masses.of)
+
+    @property
+    def energy(self) -> int | None:
+        """The energy of everything there is, or None if the run doesn't conserve energy."""
+        return self.store.sum(energy_of) if self.compartment.conserve_energy else None
 
     def rows(self) -> Iterator[Row]:
         """Run, yielding measurements at the start, at each interval, and at the end.
@@ -186,7 +216,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
     save_inputs(folder, simulation.config, simulation.source)
     first: Row = {}
     last: Row = {}
-    mass = simulation.mass
+    mass, energy = simulation.mass, simulation.energy
     stopped = FINISHED
     start = time.perf_counter()
     with (folder / "series.csv").open("w", newline="", encoding="utf-8") as file:
@@ -200,6 +230,14 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
             stopped = f"tick {simulation.tick + 1}: {reason}"
         except KeyboardInterrupt:
             stopped = INTERRUPTED
+    energy_change: EnergyChange | None = None
+    if energy is not None:
+        energy_change = {
+            "first": energy,
+            "last": simulation.store.sum(energy_of),
+            "light": simulation.compartment.absorbed,
+            "heat": simulation.compartment.heat,
+        }
     summary: Summary = {
         "stopped": stopped,
         "ticks": simulation.tick,
@@ -207,6 +245,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
         "seed": simulation.config.seed,
         "particles": simulation.store.total,
         "mass": None if mass is None else {"first": mass, "last": simulation.mass},
+        "energy": energy_change,
         "reactions": {name: simulation.reactions[name] for name in simulation.rules},
         "searches_cut_short": dict(simulation.compartment.cut_short),
         "observed": {

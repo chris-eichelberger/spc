@@ -3,22 +3,29 @@
   "seed": 1,
   "ticks": 600,
   "places": 100,
+  "conserve_mass": true,
+  "conserve_energy": true,
+  "light": "$light",
   "constants": {
+    "light": 300,
+    "carriers": 1000,
+    "spare": 3000,
     "edible_grass_level": 30,
     "food_value_of_grass": 30,
-    "initial_sheep_energy": 4,
+    "initial_sheep_energy": 30,
     "sheep_dmr": 1,
     "reproduction_chance_sheep": 80,
-    "food_value_of_sheep": 20,
     "initial_wolf_energy": 20,
     "wolf_dmr": 1,
     "reproduction_chance_wolf": 15,
     "hunting_chance_wolf": 10
   },
   "infuse": [
-    { "copies": 300, "particles": ["grass(30)"] },
-    { "copies": 200, "particles": ["sheep(4)"] },
-    { "copies": 50, "particles": ["wolf(20)"] },
+    { "copies": "$carriers", "particles": ["energy(1)"] },
+    { "copies": "$spare", "particles": ["spare()"] },
+    { "copies": 300, "particles": ["grass(energy(30))"] },
+    { "copies": 200, "particles": ["sheep(energy(4))"] },
+    { "copies": 50, "particles": ["wolf(energy(20))"] },
     { "copies": 600, "particles": ["grass_grows()"] },
     {
       "copies": 200,
@@ -31,8 +38,9 @@
   "observe": [
     { "name": "sheep", "count": "sheep(_)" },
     { "name": "wolves", "count": "wolf(_)" },
-    { "name": "grass energy", "sum": "grass(energy)" },
-    { "name": "sheep energy", "sum": "sheep(energy)" },
-    { "name": "wolf energy", "sum": "wolf(energy)" }
+    { "name": "grass energy", "sum": "grass(energy(e))" },
+    { "name": "sheep energy", "sum": "sheep(energy(e))" },
+    { "name": "wolf energy", "sum": "wolf(energy(e))" },
+    { "name": "spare parts", "count": "spare()" }
   ]
 }

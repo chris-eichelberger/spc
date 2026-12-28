@@ -9,6 +9,7 @@ from itertools import islice
 from typing import Literal as OneOf
 from typing import Protocol
 
+from spc.energy import total_energy
 from spc.mass import SPARE, Masses
 from spc.protein import MAX_INT, MIN_INT, Protein
 from spc.rules import (
@@ -58,12 +59,14 @@ class Reaction:
 
     An enzyme that holds its particles takes a turn to bind them, and another to react or to
     release them. `consumed` and `emitted` then include the enzyme, as it changes form.
+
+    Light winding a spring has the same form, though no enzyme takes part.
     """
 
     bound: tuple[Protein, ...]
     consumed: tuple[Protein, ...]
     emitted: tuple[Protein, ...]
-    kind: OneOf["react", "bind", "release"] = "react"
+    kind: OneOf["react", "bind", "release", "light"] = "react"
 
 
 # --- expressions -------------------------------------------------------------------------------
@@ -211,7 +214,8 @@ def _fits(pattern: Pattern, protein: Protein, values: Values, rng: Random) -> bo
 class Place:
     """The particles that meet in one tick. Each can be held by at most one reaction.
 
-    Given `masses`, every reaction here must balance.
+    Given `masses`, every reaction here must conserve mass. With `conserve_energy`, none may
+    create energy.
     """
 
     def __init__(
@@ -219,8 +223,10 @@ class Place:
         particles: Iterable[Protein],
         tries: int = DEFAULT_TRIES,
         masses: Masses | None = None,
+        conserve_energy: bool = False,
     ) -> None:
         self.masses = masses
+        self.conserve_energy = conserve_energy
         self.particles = tuple(particles)
         self.tries = tries
         self.cut_short: Counter[str] = Counter()  # searches stopped by `tries`, by enzyme name
@@ -294,10 +300,13 @@ class Place:
     def balance(
         self, consumed: Iterable[Protein], emitted: Iterable[Protein]
     ) -> tuple[list[int], int]:
-        """Make up any difference in mass with spare parts.
+        """Check that no energy is created, and make up any difference in mass with spare parts.
 
         Holds as many as are needed. Returns their positions, and how many to give off instead.
         """
+        consumed, emitted = tuple(consumed), tuple(emitted)
+        if self.conserve_energy:
+            self._check_energy(consumed, emitted)
         if self.masses is None:
             return [], 0
         needed = self.masses.total(emitted) - self.masses.total(consumed)
@@ -309,6 +318,19 @@ class Place:
         for position in spares:
             self.hold(position)
         return spares, 0
+
+    @staticmethod
+    def _check_energy(consumed: Iterable[Protein], emitted: Iterable[Protein]) -> None:
+        """Energy may be lost, as heat, but never gained."""
+        try:
+            gained = total_energy(emitted) - total_energy(consumed)
+        except ValueError as problem:
+            raise Failed(str(problem)) from None
+        if gained > 0:
+            raise Failed(f"this would create {gained} units of energy")
+
+    def count_free(self, particle: Protein) -> int:
+        return len(self._free.get(particle.head, {}).get(particle, ()))
 
     def is_held(self, position: int) -> bool:
         return self._held[position]

@@ -6,7 +6,7 @@ Written 2026-12-26, from a review of `reference/` (Java, 2004–2010).
 the saved experiments. Replace the storage, matching bookkeeping, XML and GUI. Get one compartment
 provably correct first, then build the part that was never demonstrated: many local contexts in parallel.
 
-## Where things stand (2026-12-27)
+## Where things stand (2026-12-28)
 
 Phases 0 to 3 are done. Every program runs and is checked against theory, and the fixed-size window has
 been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either.
@@ -14,7 +14,9 @@ been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and
 
 **Next:** Phase 4, conservation of mass and energy. Its first step is done: an enzyme can now stay bound to its
 substrate. Mass is defined, a fixed amount per element, and a run
-can be made to conserve it. NAND, Fibonacci and TSP now do. What energy is comes next.
+can be made to conserve it. NAND, Fibonacci, TSP and predation now do. Energy is built
+too, as tension in springs that reactions spend and light rewinds, and predation runs on it. What is left of Phase 4 is
+the written recommendation: when a program should conserve, and whether computing should cost energy.
 
 ## 1. What the project was
 
@@ -257,7 +259,7 @@ right. More cities would use the same enzymes.
 
 **Predation (done):** wolves and sheep live together. The sheep peak first, the wolves about 50 to 250 ticks later,
 and then they keep swinging. None of 20 runs died out within 1,200 ticks. The fewest seen were 36 sheep and 13 wolves,
-so a much longer run could still lose the wolves by chance.
+so a much longer run could still lose the wolves by chance. (Phase 4 has since changed its energy and settings.)
 - *Enzymes must be plentiful.* With 10 of each, as in 2009, a fixed number of animals can eat, age or die per
   tick, however many there are. With 200 of most, two per place, each animal has a steady chance of acting.
 - *Hunting sets the risk.* The 2009 chance of 25% leaves few sheep after the first crash. In 12 of 12 trials it killed
@@ -326,8 +328,8 @@ Questions to settle, each with a small experiment:
   fixed mass. A particle weighs what its elements do. An integer is one element, whatever its value.
 - **What does an enzyme weigh?** This follows: its elements are its rule's instructions, plus its parameters. So an
   enzyme that copies itself is no longer free.
-- **What is energy?** Perhaps a separate quantity that reactions spend, supplied from outside, like ATP.
-  Predation already tracks energy by hand, so it is a natural first test.
+- **What is energy?** Decided: tension in a spring, `energy(n)`, which has a fixed mass whatever it holds (below).
+  Reactions spend it and light restores it, with predation as the first test.
 - **How is it enforced?** Decided: every reaction is made to balance, by taking up or giving off spare parts
   (below). One that can't get enough fails.
 - **Where does the balance go?** Into `spare()` particles, which also limit runaway growth.
@@ -388,6 +390,99 @@ Sixty runs for each supply. Fibonacci had up to 600 ticks and TSP up to 100:
 
 *Simplifications.* All spares are alike, though real amino acids differ, and taking up many at once needs them all in one
 place. Both are fair while spares are plentiful.
+
+**Energy as tension (built).** `energy(n)` is a spring holding n units. Like an integer, it weighs the same
+whatever n is, because winding a spring changes its shape and not its parts. Proteins do store energy this way, in
+strained shapes. So `sheep(energy(30))` and `sheep(energy(4))` both weigh 3, and differ only in energy.
+
+Why not let every integer be energy? A plain integer is only a record: changing `query(5)` to `query(4)` releases
+nothing. The label `energy` marks the numbers that must be paid for.
+
+*The rules of the engine*, with `conserve_energy` on:
+- *Count.* A particle's energy is the sum of every `energy(n)` in it, at any depth, including an enzyme's parameters.
+  Energy named in an enzyme's rule doesn't count, as that is only its instructions.
+- *Spend.* If a reaction's products hold less energy than it consumed, the difference leaves as heat.
+- *Never create.* If they hold more, the reaction fails. A rule that needs energy must bind something that has it.
+- *Never below zero.* A slack spring has nothing more to give, so a reaction that would make n negative fails.
+- *Light* is the only way in. In each tick a fixed number of packets land in places at random, and each winds one free
+  `energy(0)` there up to `energy(1)`, after the enzymes have acted. If there is none, the packet is wasted.
+
+A free `energy(1)` is then a carrier, as ATP is, and `energy(0)` is the same carrier spent, as ADP is. Both weigh 2.
+
+So at every tick, energy stored = energy at the start + light absorbed - heat, and `summary.json` reports all four. In
+the long run a system can spend no more than its light supplies.
+
+*Predation before this.* I added up the energy that each rule gained or lost. Three things were wrong:
+
+| Rule | What happens | Fix |
+|---|---|---|
+| `grass_grows` | Adds a unit from nothing, 247 per tick. This is meant to be sunlight. | Take it from a carrier, which light rewinds |
+| `wolf_prey` | A wolf gains 20 whatever the sheep held. 60% of hunts create energy, 44 units per tick; others destroy it. | The wolf gets what the sheep held |
+| `wolf_prey` | A wolf at 0 that eats a sheep at 0 still pays 1, and could reach -1 | None needed: the reaction fails |
+
+(Averages over 1,200 ticks: 4 runs for grass, 12 for hunting.) Everything else already balanced, once each unit of `_dmr` was
+counted as heat.
+
+*Predation with energy.* Only two rules changed in substance, and the language needed nothing new:
+
+```text
+enzyme grass_grows():
+  consume  grass(energy(e))  energy(1)
+  when     e < $edible_grass_level
+  emit     grass(energy(e + 1))  energy(0)
+
+enzyme wolf_prey():
+  consume  wolf(energy(e))  sheep(energy(food))
+  when     chance($hunting_chance_wolf, 100)
+  emit     wolf(energy(e + food - $wolf_dmr))
+```
+
+The others only write `sheep(energy(e))` where they had `sheep(e)`.
+
+*First trial.* A throwaway version ran these rules with the old settings, mass conserved and light as an enzyme. It
+started with 3,000 carriers, all wound, and 5,000 spares. Every reaction was checked, and only light added energy. Five
+runs each (four for before), of 1,200 ticks, with averages taken after tick 300:
+
+| | Energy in per tick | Sheep | Wolves | Fewest wolves in any run |
+|---|---:|---:|---:|---:|
+| Before | 247 from nothing, and 44 more from hunting | 243 | 140 | 20 |
+| Light 150 | 150 | 226 | 10 | 3 |
+| Light 300 | 263 | 878 | 15 | 4 |
+| Light 600 | 263 | 905 | 14 | 2 |
+
+- *Energy sets the limits, as it should.* At 150, light is scarce and all of it is used. At 300 and 600 the same
+  amount is used, so something else limits growth, probably how often `grass_grows` finds grass that isn't full.
+- *Too few wolves.* A low of 2 to 4 means they would often die out.
+
+*Retuned.* One constant fixes it: a lamb is born with 30 units, not 4 (`initial_sheep_energy`), taken from its parents
+as before. With light 300 and 1,000 carriers, both species survived all of 20 fresh runs of 1,200 ticks. They averaged
+216 sheep and 165 wolves. The fewest in any run were 66 sheep and 20 wolves, and after tick 600 never under 126 wolves.
+- *Why the wolves ran short.* The typical sheep caught was a newborn with 4 units. Each birth costs the parents 2 units of heat
+  however small the lamb, so fast breeding also wasted energy. With lambs of 30 the typical catch holds 14.
+- *What didn't work.* A higher breeding chance for wolves helped for 500 ticks but not for 1,200. Neither did less light,
+  smaller meals of grass, or wolves that stop hunting when full: they lose the reserves that carry them through lean
+  times. Slower-breeding sheep fed the wolves well, but could be hunted to extinction.
+- *It is sensitive to hunting.* At 10% both do well. In 4 runs each (with wolves breeding at 50%), 8% let the wolves fall to 2,
+  and 13% could wipe out the sheep. Lambs of 40 were too large: sheep fell to 1 in one run.
+
+*In the real engine*, 20 more runs with fresh seeds agree with the trial. Both species survived them all, averaging 207 sheep
+and 159 wolves. The fewest were 58 sheep and 21 wolves, and after tick 600 never under 139 wolves. The sheep boom, the wolves
+then increase over about 500 ticks, and both level off. Light added 236 units per tick and 233 were lost as heat; the
+difference is what the animals and springs still held.
+- *Not like nature:* by the end wolves outnumber sheep, about 210 to 130.
+- These settings were found by trial. They show that the species can live together, not that theory predicts it.
+
+*What is tested:* random programs, with and without mass conserved, always end with start + light - heat, and only light
+ever adds energy. The light absorbed in a tick matches theory: in each place, the packets or the slack springs decide,
+whichever are scarcer.
+
+*Limits:*
+- A real spring breaks if wound too far, and a real protein holds little. Here n may be any 64-bit number; a wolf held up
+  to 529. That is fair for a wolf, which stands for a whole animal, but not for one protein. A rule can set its own limit.
+- Spending is one-way. Real reactions also run backwards, at rates that depend on their energies. Tension gives each
+  particle the energy that would need, so it could be added later.
+- Computing stays free: NAND and the others change plain integers without spending anything. Real cells pay to switch a
+  signal. A rule can choose to pay by using an `energy(1)`, but whether it must is left open.
 
 **Done when** there is a written recommendation backed by those rewrites, and either a per-program
 conservation setting that is checked on every reaction, or a documented reason not to have one.
