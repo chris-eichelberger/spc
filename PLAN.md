@@ -22,7 +22,8 @@ them as theory predicts. Membranes let only some of them through, and channels i
 cells, and NAND against NOR, behave as derived. TSP still finds its answer with its enzymes split across regions, but takes about 20
 times as long. There is [guidance](docs/configuration.md#how-big-a-place-should-be) on how big a place should be.
 
-**Next:** Phase 6, scale. It starts with profiling, and takes up Phase 5's open question about storage.
+**Next:** Phase 6, scale, is under way. The engine has been profiled, and a trial ran regions in parallel nearly 10 times as fast on 12 cores.
+Turning rules into Python code comes next. The phase also takes up Phase 5's open question about storage.
 
 ## 1. What the project was
 
@@ -717,9 +718,43 @@ It also prepares Phase 6: only particles that cross between regions need communi
 every particle may go anywhere.
 
 ### Phase 6: Scale
-Profile first. Then, in order: index which species can bind which site; fire many identical reactions at
-once; run regions of places in parallel, comparing free-threaded Python 3.14 with processes. Rust is a
-fallback only if profiling demands it.
+Profiled first (2026-12-28), which changed the order. Steps, most useful first:
+
+1. *Turn rules into Python code* when a program is loaded, instead of interpreting them each time. The interpreter stays, as the reference that
+   compiled rules must match exactly.
+2. *Skip work that can't matter.* If an enzyme's only condition is a plain `chance`, draw it before searching. Pass over places where no enzyme is
+   ready, and move equal particles together.
+3. *Run regions of places in parallel,* in processes. The number of regions belongs in the configuration, with a seed for each, so that results don't
+   depend on how many cores there are. Compare free-threaded Python 3.14 too, which needs a separate Python to be installed.
+
+Dropped, as they would gain little: *an index of which species bind which site,* because places already group particles by label, and searching is a small
+part of the time; and *firing many identical reactions at once,* because most programs have only 1 to 5 copies of each kind in a place. Rust
+isn't needed yet.
+
+**Where the time goes**
+- *No single part dominates.* Each particle costs about 1 to 9 µs per tick in most programs, however many there are: 16 times the particles
+  took about 16 times as long, or less.
+- *Most of it is wasted.* In all programs but `nand` and `nand_cofactor`, fewer than 5% of particles take part in a reaction in a tick. In the BZ
+  waves, 99% of turns fail, mostly on a small `chance` checked after the search.
+- *Interpreting is slow.* One `nand` reaction takes 25 µs. Written by hand as compiled code might look, it takes 3.5.
+- *Skipping helps some.* A trial of step 2 made two cells 4.7 times as fast, and five others 1.7 to 2 times. The other nine changed by about 10%
+  or less, up or down. The trial's results weren't checked, only its speed.
+
+**First evidence for separability** ([`spikes/strips.py`](spikes/strips.py)). The BZ sheet was cut into strips, one per process, on a computer with 12 cores. Each
+strip sends its neighbours only the particles that cross, and nothing else is shared.
+
+| Strips | Same sheet (114,000 particles): speedup | Crossing per tick | Sheet that grows with the strips: ms per tick |
+|---:|---:|---:|---:|
+| 1 | 1 | 0% | 100 |
+| 4 | 3.5 | 3% | 123 |
+| 12 | 9.8 | 12% | 121 |
+| 20 | 10.9 | 20% | 186 |
+
+- With 12 times the sheet on 12 cores, a tick took 1.2 times as long. Past 12, strips share cores, so little more is gained.
+- *The chemistry is the same.* In 10 runs each, 7,787 cerium had burst after 60 ticks with 12 strips, and 7,624 in one process (standard errors
+  160 and 146).
+- *It holds for programs in space.* When everything is well mixed, any particle may go anywhere, so every process would have to talk to every other.
+- `spc sweep` already uses every core, one run on each. Strips help a single large run, not a sweep.
 
 Also add the two larger-scale storage versions: shared subtrees, then the capped random sample.
 **Done when** there is a measured scaling curve: work per second against places and cores. That is
@@ -727,7 +762,7 @@ the first real evidence for or against separability. The capped sample must also
 with its error against exact storage measured at several caps, including how often it loses a rare best
 answer.
 
-**Measured so far.** Three things limited how fast programs settle:
+**Measured earlier.** Three things limited how fast programs settle:
 
 1. *Taking the first fit (fixed).* `join()` bound the first sum it met and gave up if that sum's answers were
    missing, even when another sum was ready. Enzymes now try other particles until every pattern fits.
@@ -740,8 +775,8 @@ answer.
    places take 99.
 
 Every tick now moves every particle, so it costs time in proportion to the population, not to a window. In return,
-far more reactions happen in each tick, and places are independent within a tick, so they could run in
-parallel. That is promising for separability, but not yet measured.
+far more reactions happen in each tick, and places are independent within a tick, so they can run in
+parallel, as measured above.
 
 About the search:
 - Equal particles are tried only once, and equal enzymes don't repeat a failed search in the same place and tick.
