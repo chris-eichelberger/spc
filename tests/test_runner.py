@@ -115,7 +115,7 @@ def test_seeds() -> None:
 
 
 def test_the_engine_uses_only_the_storage_interface(tmp_path: Path) -> None:
-    allowed = {name for name in vars(Storage) if not name.startswith("_")}
+    allowed = {name for base in Storage.__mro__ for name in vars(base) if not name.startswith("_")}
 
     class Strict:
         """Hides everything about the real storage except the interface."""

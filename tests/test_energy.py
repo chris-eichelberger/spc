@@ -6,6 +6,7 @@ from spc.energy import SLACK, WOUND, energy_of
 from spc.engine import Compartment
 from spc.language import parse_particle, parse_program
 from spc.mass import Masses
+from spc.space import Mixed
 from spc.storage import ExactCounts
 
 RULES = parse_program("""
@@ -20,7 +21,7 @@ enzyme slow(): consume A(energy(a)) hold when chance(1, 4) emit A(energy(a + 1))
 
 def compartment(start: dict[str, int], light: int = 0, places: int = 1) -> Compartment:
     made = Compartment(
-        RULES, ExactCounts(), places, random.Random(0), conserve_energy=True, light=light
+        RULES, Mixed(ExactCounts(), places), random.Random(0), conserve_energy=True, light=light
     )
     for text, copies in start.items():
         made.add(parse_particle(text, RULES), copies)
@@ -120,7 +121,9 @@ def test_light_winds_only_free_slack_springs() -> None:
 
 def test_light_cannot_wind_what_a_reaction_has_used() -> None:
     rules = parse_program("enzyme take(): consume energy(0) emit A()")
-    made = Compartment(rules, ExactCounts(), 1, random.Random(0), conserve_energy=True, light=9)
+    made = Compartment(
+        rules, Mixed(ExactCounts(), 1), random.Random(0), conserve_energy=True, light=9
+    )
     made.add(parse_particle("take()", rules), 1)
     made.add(SLACK, 1)
     assert [reaction.kind for _, reaction in made.tick()] == ["react"]

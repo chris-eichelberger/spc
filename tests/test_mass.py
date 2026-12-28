@@ -5,6 +5,7 @@ import pytest
 from spc.engine import Compartment
 from spc.language import parse_particle, parse_program
 from spc.mass import SPARE, Masses, instructions, labels
+from spc.space import Mixed
 from spc.storage import ExactCounts
 
 RULES = parse_program("""
@@ -17,7 +18,7 @@ enzyme copy(): keep copy() A(_) emit copy()
 
 def compartment(start: dict[str, int], places: int = 1, seed: int = 0) -> Compartment:
     made = Compartment(
-        RULES, ExactCounts(), places, random.Random(seed), masses=Masses(RULES, {"B": 4})
+        RULES, Mixed(ExactCounts(), places), random.Random(seed), masses=Masses(RULES, {"B": 4})
     )
     for text, copies in start.items():
         made.add(parse_particle(text, RULES), copies)
@@ -85,7 +86,9 @@ def test_spares_must_be_in_the_same_place() -> None:
     rules = parse_program("enzyme make(): emit A()")
     total = 0
     for seed in range(200):
-        made = Compartment(rules, ExactCounts(), 100, random.Random(seed), masses=Masses(rules))
+        made = Compartment(
+            rules, Mixed(ExactCounts(), 100), random.Random(seed), masses=Masses(rules)
+        )
         made.add(parse_particle("make()", rules), 1)
         made.add(SPARE, 50)
         total += sum(len(made.tick()) for _ in range(10))

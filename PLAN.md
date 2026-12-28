@@ -17,7 +17,8 @@ energy, as tension in springs that reactions spend and light rewinds. NAND, Fibo
 and predation conserves energy and gives Lotka-Volterra cycles. The [recommendation](#phase-4-conservation-of-mass-and-energy-done)
 says when to use each.
 
-**Next:** Phase 5, space: many connected places that keep their contents.
+**Next:** Phase 5, space, is under way. Places can keep their contents, on a line or a grid, and particles diffuse between
+them as theory predicts. Membranes and channels come next.
 
 ## 1. What the project was
 
@@ -165,9 +166,11 @@ src/spc/
   rules.py       the parts of a rule, and how each is written
   language.py    parser for .spc
   reactions.py   patterns, binding and expressions
-  storage.py     what a compartment holds: the interface and its versions
+  storage.py     what a place holds: the interface and its versions
   engine.py      a compartment and its tick
-  space.py       how places connect, and how particles move   (Phase 5)
+  mass.py        what particles weigh
+  energy.py      what holds energy
+  space.py       how places connect, and how particles move
   config.py      JSON loading and validation
   observe.py     measurements taken during a run
   runner.py      runs a configuration and saves the results
@@ -541,7 +544,7 @@ mass (finding 5). If each particle moves independently, more leave the fuller si
 there. The average flow is the same as diffusion down a gradient, and nothing is created or lost. Giving
 each connection the same chance in both directions makes the resting state uniform, whatever the layout.
 
-**Steps**
+**Steps** (1 and 3 are done, and movement per species from 2)
 1. Places that persist, with connections laid out as a line, a grid, or all to all. All to all must reproduce
    today's results, so every current program and test carries over.
 2. Movement per species, then membranes, then channels.
@@ -556,6 +559,24 @@ each connection the same chance in both directions makes the resting state unifo
   curve, whose length follows from the movement and decay chances.
 - *Fast movement* must approach the well-mixed rates of Phase 3. *Slow movement* should make reactions
   slower, limited by how soon particles meet, as in real cells.
+
+**Measured so far** ([docs/configuration.md](docs/configuration.md#places-that-keep-their-contents) says how to use it):
+- *Well-mixed programs are unchanged.* All nine give exactly the same results as before, number for number. Well mixed is a
+  special case with one store, as particles that forget where they were need no more.
+- *Diffusion follows from the connections,* on a line and a grid, from the middle and from a corner.
+- *A lasting gradient has the shape derived.* If each particle decays with chance q and takes each connection with chance p, it
+  thins out by a factor r per place, where r + 1/r = 2 + q/(p(1 - q)).
+- *Two cells stay different* (`programs/two_cells.json`). With 20 enzymes in every place, 2.27 of 100 A should be on the side that uses
+  it up, and 2.37 were (standard error 0.03). That is 4% more than derived, which I can't yet explain. When the
+  enzymes are placed at random, as in the program itself, it is about 12% more, probably because some places get fewer.
+- *Slow movement slows reactions.* On a 20 x 20 grid, where A is used up on meeting B and later comes back:
+
+| Moves per 1,000 | 2 | 10 | 50 | 250 | Well mixed |
+|---|---:|---:|---:|---:|---:|
+| Reactions per tick | 0.73 | 1.19 | 2.34 | 3.05 | 3.38 |
+
+  Even the fastest movement gives only 90% of the well-mixed rate, as an A that comes back is still near the same B. When
+  a meeting succeeds only one time in ten, movement has time to mix them, and it gives 97%.
 
 **To settle on the way**
 - *How big is a place?* Everything in one can meet within a tick, so it must hold only a few particles of each

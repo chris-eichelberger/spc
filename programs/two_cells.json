@@ -1,0 +1,24 @@
+{
+  "enzymes": "two_cells.spc",
+  "seed": 1,
+  "ticks": 1000,
+  "places": 20,
+  "conserve_mass": true,
+  "space": {
+    "layout": "line",
+    "moves_per_1000": { "others": "$drift", "a_to_b": 0, "b_to_a": 0 },
+    "regions": { "left": { "x": [0, 9] }, "right": { "x": [10, 19] } }
+  },
+  "constants": { "drift": 200, "speed": 50 },
+  "infuse": [
+    { "copies": 100, "particles": ["A()", "B()"] },
+    { "copies": 200, "particles": ["a_to_b()"], "region": "left" },
+    { "copies": 200, "particles": ["b_to_a()"], "region": "right" }
+  ],
+  "observe": [
+    { "name": "A on the left", "count": "A()", "region": "left" },
+    { "name": "A on the right", "count": "A()", "region": "right" },
+    { "name": "B on the left", "count": "B()", "region": "left" },
+    { "name": "B on the right", "count": "B()", "region": "right" }
+  ]
+}

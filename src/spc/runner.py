@@ -7,7 +7,7 @@ import random
 import secrets
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TypedDict
 
@@ -19,7 +19,8 @@ from spc.language import ParseError, parse_particle, parse_pattern, parse_progra
 from spc.mass import Masses, labels
 from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver
 from spc.rules import BOUND, Pattern
-from spc.storage import ExactCounts, Storage
+from spc.space import Connected, Layout, Mixed, Movement, Space
+from spc.storage import Contents, ExactCounts, Storage
 
 type Row = dict[str, int | None]  # None where there was nothing to measure
 
@@ -96,8 +97,7 @@ class Simulation:
             )
         self.compartment = Compartment(
             self.rules,
-            store(),
-            config.places,
+            self._space(store),
             random.Random(config.seed),
             Limits(**config.limits.model_dump()),
             masses,
@@ -114,20 +114,24 @@ class Simulation:
                     known.update(str(part.head) for part in particle.walk())
                     if config.conserve_energy:
                         energy_of(particle)  # fails if it makes no sense
-                    self.compartment.add(particle, copies)
+                    self.compartment.add(particle, copies, self.regions.get(infusion.region or ""))
                 except (LimitReached, ValueError) as problem:
                     raise ConfigError(f"infuse[{i}].particles[{j}]: {problem}") from None
 
-        for label in config.masses:
-            if label not in known:
-                raise ConfigError(f"masses: no particle in this run is labelled {label}")
+        moving = set(config.space.moves_per_1000) - {"others"} if config.space else set()
+        for setting, named in (("masses", config.masses), ("space.moves_per_1000", moving)):
+            for label in named:
+                if label not in known | self.rules.keys():
+                    raise ConfigError(f"{setting}: no particle in this run is labelled {label}")
 
         self.observers: list[Observer] = []
+        self._observed: dict[str, Contents] = {}  # where each one looks
         for i, item in enumerate(config.observe):
-            [(kind, text)] = item.model_dump(exclude={"name"}, exclude_none=True).items()
+            [(kind, text)] = item.model_dump(exclude={"name", "region"}, exclude_none=True).items()
             try:
                 pattern = parse_pattern(text, self.rules, constants)
                 self.observers.append(OBSERVERS[kind](item.name, pattern))
+                self._observed[item.name] = self._within(item.region)
             except ValueError as problem:
                 raise ConfigError(f"observe[{i}].{kind}: {problem}") from None
         self.columns = ["tick", *(o.name for o in self.observers), "particles"]
@@ -135,6 +139,38 @@ class Simulation:
         for name in self.columns:
             if self.columns.count(name) > 1:
                 raise ConfigError(f"observe: {name!r} is the name of a built-in column")
+
+    def _space(self, store: Callable[[], Storage]) -> Space:
+        """Set up the places, and the regions that the configuration names."""
+        self.regions: dict[str, Sequence[int]] = {}
+        places, space = self.config.places, self.config.space
+        if space is None:
+            return Mixed(store(), places)
+        if places % (space.width or places):
+            raise ConfigError(f"space.width: {places} places don't fill rows of {space.width}")
+        width = space.width or places
+        layout = Layout(width, places // width)
+        for name, region in space.regions.items():
+            rows = None if region.y is None else (region.y[0], region.y[1])
+            try:
+                self.regions[name] = layout.region((region.x[0], region.x[1]), rows)
+            except ValueError as problem:
+                raise ConfigError(f"space.regions.{name}: {problem}") from None
+        chances = {
+            label: self._amount(chance, f"space.moves_per_1000.{label}")
+            for label, chance in space.moves_per_1000.items()
+        }
+        movement = Movement(chances.pop("others"), chances)
+        try:
+            return Connected(layout, movement, store)
+        except ValueError as problem:
+            raise ConfigError(f"space.moves_per_1000: {problem}") from None
+
+    def _within(self, region: str | None) -> Contents:
+        space = self.compartment.space
+        if region is None or not isinstance(space, Connected):
+            return self.store
+        return space.within(self.regions[region])
 
     def _amount(self, amount: int | str, setting: str) -> int:
         """A number from the configuration, or the constant it names."""
@@ -149,7 +185,7 @@ class Simulation:
         return value
 
     @property
-    def store(self) -> Storage:
+    def store(self) -> Contents:
         return self.compartment.store
 
     @property
@@ -185,7 +221,7 @@ class Simulation:
 
     def _row(self, recent: Counter[str]) -> Row:
         row: Row = {"tick": self.tick}
-        row |= {o.name: o.measure(self.store) for o in self.observers}
+        row |= {o.name: o.measure(self._observed[o.name]) for o in self.observers}
         row["particles"] = self.store.total
         return row | {f"{name} reactions": recent[name] for name in self.rules}
 

@@ -1,27 +1,19 @@
-"""What a compartment holds. The engine uses only the `Storage` interface, so it can be swapped."""
+"""Holds particles. The engine uses only the `Storage` interface, so it can be swapped."""
 
 import random
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from spc.protein import Protein
 
 
-class Storage(Protocol):
+class Contents(Protocol):
+    """What can be measured."""
+
     @property
     def total(self) -> int:
         """How many particles there are."""
-        ...
-
-    def add(self, particle: Protein, copies: int = 1) -> None: ...
-
-    def remove(self, particle: Protein, copies: int = 1) -> None:
-        """Raises ValueError if there are too few."""
-        ...
-
-    def shuffled(self, rng: random.Random) -> list[Protein]:
-        """Every particle, in random order. They stay in storage."""
         ...
 
     def count(self, fits: Callable[[Protein], bool]) -> int:
@@ -38,6 +30,20 @@ class Storage(Protocol):
 
     def largest(self, limit: int) -> list[tuple[Protein, int]]:
         """The most common kinds of particle, with their counts, most common first."""
+        ...
+
+
+class Storage(Contents, Protocol):
+    """What can also be changed."""
+
+    def add(self, particle: Protein, copies: int = 1) -> None: ...
+
+    def remove(self, particle: Protein, copies: int = 1) -> None:
+        """Raises ValueError if there are too few."""
+        ...
+
+    def shuffled(self, rng: random.Random) -> list[Protein]:
+        """Every particle, in random order. They stay in storage."""
         ...
 
 
@@ -85,3 +91,30 @@ class ExactCounts:
 
     def largest(self, limit: int) -> list[tuple[Protein, int]]:
         return self._counts.most_common(limit)
+
+
+class Together:
+    """Several stores, measured as one."""
+
+    def __init__(self, stores: Sequence[Contents]) -> None:
+        self._stores = stores
+
+    @property
+    def total(self) -> int:
+        return sum(store.total for store in self._stores)
+
+    def count(self, fits: Callable[[Protein], bool]) -> int:
+        return sum(store.count(fits) for store in self._stores)
+
+    def minimum(self, value: Callable[[Protein], int | None]) -> int | None:
+        found = (store.minimum(value) for store in self._stores)
+        return min((v for v in found if v is not None), default=None)
+
+    def sum(self, value: Callable[[Protein], int | None]) -> int:
+        return sum(store.sum(value) for store in self._stores)
+
+    def largest(self, limit: int) -> list[tuple[Protein, int]]:
+        counts: Counter[Protein] = Counter()
+        for store in self._stores:
+            counts.update(dict(store.largest(store.total)))
+        return counts.most_common(limit)

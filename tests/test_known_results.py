@@ -18,6 +18,7 @@ from spc.engine import Compartment
 from spc.language import parse_program
 from spc.protein import Protein
 from spc.runner import Simulation, load
+from spc.space import Mixed
 from spc.storage import ExactCounts
 
 ROOT = Path(__file__).parent.parent
@@ -233,7 +234,7 @@ def test_light_is_absorbed_as_predicted(light: int, springs: int) -> None:
     absorbed = []
     for seed in range(300):
         made = Compartment(
-            {}, ExactCounts(), 100, random.Random(seed), conserve_energy=True, light=light
+            {}, Mixed(ExactCounts(), 100), random.Random(seed), conserve_energy=True, light=light
         )
         made.add(SLACK, springs)
         made.tick()
@@ -314,7 +315,7 @@ def test_bystanders_make_no_difference() -> None:
     for bystanders in (0, 4000):
         total = 0
         for seed in range(100):
-            made = Compartment(rules, ExactCounts(), 1000, random.Random(seed))
+            made = Compartment(rules, Mixed(ExactCounts(), 1000), random.Random(seed))
             for head, copies in (("convert", 200), ("substrate", 200), ("idle", bystanders)):
                 made.add(Protein(head), copies)
             total += len(made.tick())
@@ -347,7 +348,7 @@ HOLDING_PLACES = 2000
 def held(enzyme: int, substrate: int, inhibitor: int, react: int, seed: int) -> tuple[float, float]:
     """Once steady: reactions per tick, and how many enzymes hold a substrate."""
     rules = parse_program(HOLDING, {"react": react})
-    made = Compartment(rules, ExactCounts(), HOLDING_PLACES, random.Random(seed))
+    made = Compartment(rules, Mixed(ExactCounts(), HOLDING_PLACES), random.Random(seed))
     for head, copies in (("convert", enzyme), ("substrate", substrate), ("block", inhibitor)):
         made.add(Protein(head), copies)
     for _ in range(200):

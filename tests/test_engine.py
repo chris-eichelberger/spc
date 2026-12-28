@@ -12,6 +12,7 @@ from spc.engine import Compartment, LimitReached, Limits
 from spc.language import parse_particle, parse_program
 from spc.mass import SPARE, Masses
 from spc.protein import Protein
+from spc.space import Mixed
 from spc.storage import ExactCounts
 
 
@@ -23,7 +24,7 @@ def compartment(
     limits: Limits | None = None,
 ) -> Compartment:
     rules = parse_program(source)
-    made = Compartment(rules, ExactCounts(), places, random.Random(seed), limits)
+    made = Compartment(rules, Mixed(ExactCounts(), places), random.Random(seed), limits)
     for text, copies in contents.items():
         made.add(parse_particle(text, rules), copies)
     return made

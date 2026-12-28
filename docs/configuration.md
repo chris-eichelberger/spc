@@ -32,6 +32,7 @@ A run is described by a JSON file, which names a file of enzymes written in the
 | `observe_every` | Optional. Measure only every so many ticks. The start and end are always measured. |
 | `conserve_mass`, `masses` | Optional. [No reaction can create or destroy mass](#conserving-mass). |
 | `conserve_energy`, `light` | Optional. [Only light can add energy](#conserving-energy). |
+| `space` | Optional. [Places that keep their contents](#places-that-keep-their-contents), and how particles move between them. |
 | `limits` | Optional, described below. |
 
 Unknown settings, wrong types and mistakes in particles or patterns are reported before the run starts.
@@ -55,7 +56,8 @@ Each entry in `observe` has a name and one measurement:
 
 ## What happens in a tick
 
-1. Every particle lands in one of the `places` at random, wherever it was before.
+1. Every particle lands in one of the `places` at random, wherever it was before. With `space`, it moves to a
+   neighbouring place or stays.
 2. Each enzyme gets one turn, in random order, and can bind only what is in the same place. If several
    particles there would do, it picks at random. An enzyme that another has already bound loses its turn.
 3. All the changes are applied together, so new particles can take part from the next tick.
@@ -74,6 +76,37 @@ A reaction that needs three scarce particles is much slower, as all three must l
 do so once in V² ticks. Fewer places make programs with such reactions finish sooner. To make a run larger at
 the same speed, multiply `places` and every `copies` by the same number; only the last few particles to
 react will then take longer to meet.
+
+## Places that keep their contents
+
+Normally everything is well mixed: particles forget where they were, and position means nothing. With `space`, places keep
+their contents and connect to their neighbours, so one part of the volume can differ from another.
+
+```json
+"places": 20,
+"space": {
+  "layout": "line",
+  "moves_per_1000": { "others": "$drift", "a_to_b": 0, "b_to_a": 0 },
+  "regions": { "left": { "x": [0, 9] }, "right": { "x": [10, 19] } }
+},
+"infuse": [ { "copies": 200, "particles": ["a_to_b()"], "region": "left" } ],
+"observe": [ { "name": "A on the left", "count": "A()", "region": "left" } ]
+```
+
+- `layout` is a `line`, or a `grid` with a `width`. Each place connects to those beside it, and in a grid to those above and
+  below it.
+- `moves_per_1000` is the chance, in each tick, that a particle takes any one of its connections, out of 1,000. Give one
+  for each label that differs, and one for all the `others`; 0 keeps a particle where it is. An enzyme's label is its name. The
+  most is 500 on a line and 250 in a grid, as a particle takes at most one connection in a tick.
+- `regions` names blocks of places by their first and last column `x` and, if you like, row `y`, counted from 0.
+- `region` in `infuse` puts each copy in a place of that region at random; without it, anywhere. In `observe`, it
+  measures only there.
+
+Movement is random and equally likely both ways, so more particles leave the fuller side simply because more are there. That is
+diffusion, and nothing is gained or lost. A bound enzyme moves as slowly as its slowest part. Light still lands anywhere.
+
+`programs/two_cells.json` is a small example. Reactions among scarce particles are slower than when well mixed, because
+the particles must first find each other.
 
 ## Conserving mass
 

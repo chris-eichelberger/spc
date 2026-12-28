@@ -8,7 +8,7 @@ from typing import Protocol
 from spc.protein import Protein
 from spc.reactions import match_pattern
 from spc.rules import Bind, Pattern, Rest, Shape
-from spc.storage import Storage
+from spc.storage import Contents
 
 _UNUSED = random.Random(0)  # patterns cannot contain `chance`
 
@@ -17,7 +17,7 @@ class Observer(Protocol):
     @property
     def name(self) -> str: ...
 
-    def measure(self, store: Storage) -> int | None:
+    def measure(self, store: Contents) -> int | None:
         """The measurement, or None if there is nothing to measure."""
         ...
 
@@ -29,7 +29,7 @@ class CountObserver:
     name: str
     pattern: Pattern
 
-    def measure(self, store: Storage) -> int:
+    def measure(self, store: Contents) -> int:
         def fits(particle: Protein) -> bool:
             return match_pattern(self.pattern, particle, {}, _UNUSED) is not None
 
@@ -59,14 +59,14 @@ class _ValueObserver:
 class MinimumObserver(_ValueObserver):
     """The smallest value, or None if nothing fits."""
 
-    def measure(self, store: Storage) -> int | None:
+    def measure(self, store: Contents) -> int | None:
         return store.minimum(self.value)
 
 
 class SumObserver(_ValueObserver):
     """The values of all the particles that fit, added up."""
 
-    def measure(self, store: Storage) -> int:
+    def measure(self, store: Contents) -> int:
         return store.sum(self.value)
 
 

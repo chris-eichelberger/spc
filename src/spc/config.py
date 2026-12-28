@@ -3,7 +3,7 @@
 import json
 import re
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -50,6 +50,7 @@ class _Section(BaseModel):
 class Infusion(_Section):
     copies: Amount
     particles: Annotated[list[str], Field(min_length=1)]
+    region: str | None = None
 
 
 class Observation(_Section):
@@ -57,11 +58,37 @@ class Observation(_Section):
     count: str | None = None
     minimum: str | None = None
     sum: str | None = None
+    region: str | None = None
 
     @model_validator(mode="after")
     def _one_measurement(self) -> Self:
         if [self.count, self.minimum, self.sum].count(None) != 2:
             raise ValueError("needs one of 'count', 'minimum' or 'sum'")
+        return self
+
+
+type Range = Annotated[list[Annotated[int, Field(ge=0)]], Field(min_length=2, max_length=2)]
+
+
+class Region(_Section):
+    """The first and last column, and row, of a block of places."""
+
+    x: Range
+    y: Range | None = None
+
+
+class SpaceSettings(_Section):
+    layout: Literal["line", "grid"]
+    width: Annotated[int, Field(ge=1)] | None = None
+    moves_per_1000: dict[ConstantName, Amount]
+    regions: dict[ConstantName, Region] = {}
+
+    @model_validator(mode="after")
+    def _fits_the_layout(self) -> Self:
+        if (self.width is None) == (self.layout == "grid"):
+            raise ValueError("a grid needs a 'width', and a line has none")
+        if "others" not in self.moves_per_1000:
+            raise ValueError("'moves_per_1000' needs a chance for 'others', the labels not listed")
         return self
 
 
@@ -75,6 +102,7 @@ class Config(_Section):
     enzymes: str
     ticks: Annotated[int, Field(ge=0)]
     places: Annotated[int, Field(ge=1)]
+    space: SpaceSettings | None = None
     seed: Annotated[int, Field(ge=0)] | None = None
     constants: dict[ConstantName, Constant] = {}
     infuse: Annotated[list[Infusion], Field(min_length=1)]
@@ -90,6 +118,16 @@ class Config(_Section):
     def _masses_are_used(self) -> Self:
         if self.masses and not self.conserve_mass:
             raise ValueError("'masses' has no effect unless 'conserve_mass' is true")
+        return self
+
+    @model_validator(mode="after")
+    def _regions_exist(self) -> Self:
+        known = self.space.regions if self.space else {}
+        named = [(f"infuse[{i}]", item.region) for i, item in enumerate(self.infuse)]
+        named += [(f"observe[{i}]", item.region) for i, item in enumerate(self.observe)]
+        for where, region in named:
+            if region is not None and region not in known:
+                raise ValueError(f"{where}.region: there is no region {region!r}")
         return self
 
     @model_validator(mode="after")

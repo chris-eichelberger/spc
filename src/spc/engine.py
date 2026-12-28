@@ -1,8 +1,8 @@
-"""One well-mixed compartment, and what happens to it in a tick."""
+"""What happens in a tick: particles move, then react with what is in the same place."""
 
 import random
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from spc.energy import SLACK, WOUND, total_energy
@@ -10,7 +10,8 @@ from spc.mass import Masses
 from spc.protein import MAX_DEPTH, Protein
 from spc.reactions import DEFAULT_TRIES, Place, Reaction, activate, continue_bound
 from spc.rules import BOUND, Rule
-from spc.storage import Storage
+from spc.space import Space
+from spc.storage import Contents
 
 
 class LimitReached(Exception):
@@ -30,15 +31,14 @@ type Event = tuple[Protein, Reaction]  # what acted, and what it did
 class Compartment:
     """A fixed volume, thought of as a number of equal places.
 
-    Particles move about freely, so in each tick every one of them lands in a place at random. It
-    can react only with what is there. The more particles there are, the more often they meet.
+    In each tick every particle moves as its `space` allows, and can then react only with what is in
+    the same place. The more particles there are, the more often they meet.
     """
 
     def __init__(
         self,
         rules: Mapping[str, Rule],
-        store: Storage,
-        places: int,
+        space: Space,
         rng: random.Random,
         limits: Limits | None = None,
         masses: Masses | None = None,
@@ -47,8 +47,7 @@ class Compartment:
         light: int = 0,
     ) -> None:
         self.rules = rules
-        self.store = store
-        self.places = places
+        self.space = space
         self.rng = rng
         self.limits = limits or Limits()
         self.masses = masses  # if given, every reaction must conserve mass
@@ -58,7 +57,13 @@ class Compartment:
         self.heat = 0  # energy that reactions have lost
         self.cut_short: Counter[str] = Counter()  # searches stopped by `limits.tries`
 
-    def add(self, particle: Protein, copies: int = 1) -> None:
+    @property
+    def store(self) -> Contents:
+        """Everything there is, wherever it is."""
+        return self.space.contents
+
+    def add(self, particle: Protein, copies: int = 1, among: Sequence[int] | None = None) -> None:
+        """Put each copy in one of these places at random, or in any place."""
         if particle.size > self.limits.size:
             shown = f"{str(particle)[:60]}..." if particle.depth <= MAX_DEPTH else particle.head
             raise LimitReached(
@@ -67,39 +72,39 @@ class Compartment:
             )
         if particle.depth > MAX_DEPTH:
             raise LimitReached(f"a {particle.head} particle is nested more than {MAX_DEPTH} deep")
-        if self.store.total + copies > self.limits.particles:
+        if self.space.total + copies > self.limits.particles:
             raise LimitReached(
                 f"there would be more than {self.limits.particles:,} particles; "
                 f"the last to be added was {particle}"
             )
-        self.store.add(particle, copies)
+        self.space.add(particle, copies, among, self.rng)
 
     def tick(self) -> list[Event]:
-        """Scatter the particles, let the enzymes react, then apply every change at once.
+        """Move the particles, let the enzymes react, then apply every change at once.
 
         Packets of light land in places at random too. Those that find nothing to do are wasted.
         """
-        places: dict[int, list[Protein]] = {}
-        for particle in self.store.shuffled(self.rng):
-            places.setdefault(int(self.rng.random() * self.places), []).append(particle)
-        light = Counter(int(self.rng.random() * self.places) for _ in range(self.light))
-        events = [
-            event
-            for where, particles in places.items()
-            for event in self.react(particles, light[where])
-        ]
-        self.apply(events)
+        places = self.space.move(self.rng)
+        light = Counter(int(self.rng.random() * self.space.places) for _ in range(self.light))
+        happened = {
+            where: self.react(particles, light[where]) for where, particles in places.items()
+        }
+        self.apply(happened)
+        events = [event for local in happened.values() for event in local]
         if self.conserve_energy:
             self._account(events)
         return events
 
-    def apply(self, events: list[Event]) -> None:
-        for _, reaction in events:
-            for particle in reaction.consumed:
-                self.store.remove(particle)
-        for _, reaction in events:
-            for particle in reaction.emitted:
-                self.add(particle)
+    def apply(self, happened: Mapping[int, list[Event]]) -> None:
+        """Make the changes in each place. What a reaction makes appears where it happened."""
+        for where, events in happened.items():
+            for _, reaction in events:
+                for particle in reaction.consumed:
+                    self.space.remove(particle, where)
+        for where, events in happened.items():
+            for _, reaction in events:
+                for particle in reaction.emitted:
+                    self.add(particle, among=(where,))
 
     def _account(self, events: list[Event]) -> None:
         for _, reaction in events:

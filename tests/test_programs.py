@@ -14,6 +14,7 @@ from spc.engine import Compartment
 from spc.language import RESERVED, format_program, parse_particle, parse_program
 from spc.reactions import Place, activate
 from spc.rules import LEVELS, Rule
+from spc.space import Mixed
 from spc.storage import ExactCounts
 
 ROOT = Path(__file__).parent.parent
@@ -21,6 +22,7 @@ PROGRAMS = sorted((ROOT / "programs").glob("*.spc"))
 CONSTANTS = {
     "all_cities": 15, "w_numerator": 2, "w_denominator": 100,
     "breeding_chance_wolf": 100,
+    "speed": 1000,
     "bind": 500, "react": 20, "release": 30,
 }  # fmt: skip
 
@@ -64,6 +66,7 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
     assert counts == {
         "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
         "nand_cofactor": 1, "oscillator": 1, "predation": 4, "tsp": 3,
+        "two_cells": 2,
     }  # fmt: skip
 
 
@@ -115,7 +118,7 @@ def test_fibonacci_always_ends_with_one_answer_for_each_query(queries: dict[int,
     """
     rules = load("fibonacci")
     for seed in range(3):
-        made = Compartment(rules, ExactCounts(), 3, random.Random(seed))
+        made = Compartment(rules, Mixed(ExactCounts(), 3), random.Random(seed))
         for text in ("split()", "join()"):
             made.add(parse_particle(text, rules), 20)
         for n, copies in queries.items():
