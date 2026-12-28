@@ -332,3 +332,40 @@ def test_mistakes_are_reported_without_a_traceback(
     assert main(["run", str(config_file), *out]) == 2
     assert "bump.spc: line 1" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+def test_conserving_mass(tmp_path: Path) -> None:
+    source = "enzyme pair(): consume A(n) emit B(n) B(n)"
+    changes: dict[str, object] = {
+        "infuse": [{"copies": 20, "particles": ["A(1)", "pair()", "spare()"]}],
+        "observe": [{"name": "spare", "count": "spare()"}],
+        "ticks": 200,
+        "places": 1,
+    }
+    free = Simulation(parse_config(json.dumps(BASE | changes)), source)
+    (tmp_path / "free").mkdir()
+    assert run_to_folder(free, tmp_path / "free")["mass"] is None
+
+    changes |= {"conserve_mass": True, "masses": {"B": 2}}
+    kept = Simulation(parse_config(json.dumps(BASE | changes)), source)
+    (tmp_path / "kept").mkdir()
+    summary = run_to_folder(kept, tmp_path / "kept")
+    # A(1) weighs 2 and two B(1) weigh 6, so 20 spares are enough for 5 reactions.
+    assert summary["reactions"] == {"pair": 5}
+    assert summary["observed"]["spare"] == {"first": 20, "last": 0}
+    mass = 20 * (2 + 9 + 1)
+    assert summary["mass"] == {"first": mass, "last": mass}
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"masses": {"A": 2}}, "no effect unless 'conserve_mass' is true"),
+        ({"conserve_mass": True, "masses": {"A": 0}}, "masses.A: "),
+        ({"conserve_mass": True, "masses": {"bump": 3}}, "the mass of bump is fixed"),
+        ({"conserve_mass": True, "masses": {"Z": 3}}, "no particle in this run is labelled Z"),
+    ],
+)
+def test_mistakes_about_mass(changes: dict[str, object], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        simulation(**changes)

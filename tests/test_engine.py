@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import parse_particle, parse_program
+from spc.mass import SPARE, Masses
 from spc.protein import Protein
 from spc.storage import ExactCounts
 
@@ -203,6 +204,22 @@ def loose_parts(particles: Iterable[Protein]) -> Counter[Protein]:
             loose_parts(particle.children) if particle.head == "bound" else Counter([particle])
         )
     return parts
+
+
+@settings(max_examples=150)
+@given(programs(), st.integers(0, 2**32), st.integers(1, 40), st.integers(0, 300))
+def test_mass_never_changes(source: str, seed: int, places: int, spares: int) -> None:
+    start = {f"{label}({n})": 4 for label in LABELS + ENZYMES for n in range(3)}
+    made = compartment(source, start | {"spare()": spares}, places, seed)
+    made.masses = Masses(made.rules, {"A": 3, "B": 2})
+    total = made.store.sum(made.masses.of)
+    for _ in range(8):
+        for _, reaction in made.tick():
+            before, after = map(made.masses.total, (reaction.consumed, reaction.emitted))
+            assert before == after
+            # It never takes spares only to give them back.
+            assert SPARE not in reaction.consumed or SPARE not in reaction.emitted
+        assert made.store.sum(made.masses.of) == total
 
 
 @settings(max_examples=150)

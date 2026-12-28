@@ -3,10 +3,15 @@
   "seed": 1,
   "ticks": 400,
   "places": 5,
+  "constants": { "spare": 3500 },
+  "conserve_mass": true,
+  "masses": { "query": 2 },
   "infuse": [
+    { "copies": "$spare", "particles": ["spare()"] },
     { "copies": 100, "particles": ["query(5)", "split()", "join()"] }
   ],
   "observe": [
+    { "name": "spare parts", "count": "spare()" },
     { "name": "queries", "count": "query(_)" },
     { "name": "sums waiting", "count": "sum(_)" },
     { "name": "F(0) = 0", "count": "answer(0, 0)" },

@@ -15,6 +15,7 @@ from spc import __version__
 from spc.config import Config, ConfigError, read_text
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import ParseError, parse_particle, parse_pattern, parse_program
+from spc.mass import Masses, labels
 from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver
 from spc.rules import BOUND, Pattern
 from spc.storage import ExactCounts, Storage
@@ -35,6 +36,7 @@ class Summary(TypedDict):
     seconds: float
     seed: int | None
     particles: int
+    mass: Change | None  # None if the run doesn't conserve mass
     reactions: dict[str, int]
     searches_cut_short: dict[str, int]
     observed: dict[str, Change]
@@ -71,14 +73,22 @@ class Simulation:
             self.rules = parse_program(source, constants)
         except ParseError as problem:
             raise ConfigError(f"{config.enzymes}: {problem}") from None
+        masses = None
+        if config.conserve_mass:
+            try:
+                masses = Masses(self.rules, config.masses)
+            except ValueError as problem:
+                raise ConfigError(f"masses: {problem}") from None
         self.compartment = Compartment(
             self.rules,
             store(),
             config.places,
             random.Random(config.seed),
             Limits(**config.limits.model_dump()),
+            masses,
         )
 
+        known = {label for rule in self.rules.values() for label in labels(rule)}
         for i, infusion in enumerate(config.infuse):
             copies = infusion.copies
             if isinstance(copies, str):
@@ -89,9 +99,15 @@ class Simulation:
                     raise ConfigError(f"infuse[{i}].copies: cannot be negative, but is {copies}")
             for j, text in enumerate(infusion.particles):
                 try:
-                    self.compartment.add(parse_particle(text, self.rules, constants), copies)
+                    particle = parse_particle(text, self.rules, constants)
+                    known.update(str(part.head) for part in particle.walk())
+                    self.compartment.add(particle, copies)
                 except (ParseError, LimitReached) as problem:
                     raise ConfigError(f"infuse[{i}].particles[{j}]: {problem}") from None
+
+        for label in config.masses:
+            if label not in known:
+                raise ConfigError(f"masses: no particle in this run is labelled {label}")
 
         self.observers: list[Observer] = []
         for i, item in enumerate(config.observe):
@@ -110,6 +126,12 @@ class Simulation:
     @property
     def store(self) -> Storage:
         return self.compartment.store
+
+    @property
+    def mass(self) -> int | None:
+        """The mass of everything there is, or None if the run doesn't conserve mass."""
+        masses = self.compartment.masses
+        return None if masses is None else self.store.sum(masses.of)
 
     def rows(self) -> Iterator[Row]:
         """Run, yielding measurements at the start, at each interval, and at the end.
@@ -164,6 +186,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
     save_inputs(folder, simulation.config, simulation.source)
     first: Row = {}
     last: Row = {}
+    mass = simulation.mass
     stopped = FINISHED
     start = time.perf_counter()
     with (folder / "series.csv").open("w", newline="", encoding="utf-8") as file:
@@ -183,6 +206,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
         "seconds": round(time.perf_counter() - start, 3),
         "seed": simulation.config.seed,
         "particles": simulation.store.total,
+        "mass": None if mass is None else {"first": mass, "last": simulation.mass},
         "reactions": {name: simulation.reactions[name] for name in simulation.rules},
         "searches_cut_short": dict(simulation.compartment.cut_short),
         "observed": {

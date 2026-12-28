@@ -3,8 +3,10 @@
   "seed": 1,
   "ticks": 100,
   "places": 20,
-  "constants": { "all_cities": 31 },
+  "constants": { "all_cities": 31, "spare": 2000 },
+  "conserve_mass": true,
   "infuse": [
+    { "copies": "$spare", "particles": ["spare()"] },
     { "copies": 200, "particles": ["extend()", "close()", "refine()"] },
     {
       "copies": 100,
@@ -22,6 +24,7 @@
     }
   ],
   "observe": [
+    { "name": "spare parts", "count": "spare()" },
     { "name": "unfinished paths", "count": "path(...)" },
     { "name": "tours", "count": "tour(...)" },
     { "name": "shortest tour", "minimum": "tour(length, ...)" }

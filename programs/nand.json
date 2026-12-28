@@ -3,6 +3,7 @@
   "seed": 1,
   "ticks": 200,
   "places": 300,
+  "conserve_mass": true,
   "infuse": [
     { "copies": 1000, "particles": ["wire(0, 0)", "wire(0, 1)", "nand(0, 0)"] }
   ],

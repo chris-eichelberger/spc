@@ -317,7 +317,7 @@ def bound_outcomes(body: str, *particles: str, turns: int = 1) -> list[tuple[str
     assert Counter(together.children) == Counter(first.consumed)
     results = []
     for _ in range(turns):
-        later = continue_bound(rules, together, rng)
+        later = continue_bound(rules, together, Place([]), rng)
         if later is None:
             results.append(("stay", [str(together)]))
         else:
@@ -375,7 +375,7 @@ def test_continuing_what_no_enzyme_holds_is_an_error() -> None:
     rules = parse_program("enzyme go(): keep A(1) hold")
     for text in ("A(1)", "bound(go())", "bound(go(), A(2))"):
         with pytest.raises(ValueError, match="could hold"):
-            continue_bound(rules, parse_particle(text), random.Random(0))
+            continue_bound(rules, parse_particle(text), Place([]), random.Random(0))
 
 
 def test_places_reject_double_hold_and_release() -> None:

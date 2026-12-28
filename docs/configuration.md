@@ -73,6 +73,35 @@ do so once in V² ticks. Fewer places make programs with such reactions finish s
 the same speed, multiply `places` and every `copies` by the same number; only the last few particles to
 react will then take longer to meet.
 
+## Conserving mass
+
+```json
+"conserve_mass": true,
+"masses": { "query": 2 },
+"infuse": [ { "copies": 3500, "particles": ["spare()"] } ]
+```
+
+With `conserve_mass`, no reaction can create or destroy mass. It is off unless you ask for it.
+
+**What things weigh.** Every element of a particle has a fixed mass of 1: each label, and each integer whatever its
+value. So `answer(5, 5)` weighs 3. `masses` gives a label another whole number. An enzyme weighs 1 for each
+instruction in its rule (each keyword, operator, name, label and integer) and 1 for each element of its parameters.
+
+**How reactions balance.** `spare()` is a free building block that weighs 1.
+- A reaction whose products weigh more than what it consumes takes up the difference in spares. They must be
+  in the same place, or it fails as if a particle were missing.
+- If its products weigh less, it gives off the difference as spares.
+
+So rules need no changes. Spares are ordinary particles: supply them with `infuse`, count them with `observe`,
+and bind them in a rule if you like. `summary.json` reports the total mass at the start and end.
+
+**How many to supply.** Too few can stop a program for good, when every spare is tied up in unfinished work. The
+most a program could ever have borrowed at once is always enough. To see what fewer do:
+
+```bash
+uv run spc sweep programs/fibonacci.json --vary spare=500,1000,1500,2000,3500
+```
+
 ## Limits
 
 Enzymes can copy themselves, so a mistake can grow without end. A run stops with a message, keeping its

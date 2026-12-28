@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from spc.mass import Masses
 from spc.protein import MAX_DEPTH, Protein
 from spc.reactions import DEFAULT_TRIES, Place, Reaction, activate, continue_bound
 from spc.rules import BOUND, Rule
@@ -39,12 +40,14 @@ class Compartment:
         places: int,
         rng: random.Random,
         limits: Limits | None = None,
+        masses: Masses | None = None,
     ) -> None:
         self.rules = rules
         self.store = store
         self.places = places
         self.rng = rng
         self.limits = limits or Limits()
+        self.masses = masses  # if given, every reaction must conserve mass
         self.cut_short: Counter[str] = Counter()  # searches stopped by `limits.tries`
 
     def add(self, particle: Protein, copies: int = 1) -> None:
@@ -82,7 +85,7 @@ class Compartment:
 
     def react(self, particles: list[Protein]) -> list[Event]:
         """Give each enzyme in one place a turn, unless another has already bound it."""
-        place = Place(particles, self.limits.tries)
+        place = Place(particles, self.limits.tries, self.masses)
         events: list[Event] = []
         for position, particle in enumerate(particles):
             is_bound = particle.head == BOUND
@@ -90,7 +93,7 @@ class Compartment:
                 continue
             place.hold(position)
             if is_bound:
-                reaction = continue_bound(self.rules, particle, self.rng)
+                reaction = continue_bound(self.rules, particle, place, self.rng)
             else:
                 reaction = activate(self.rules, particle, place, self.rng)
             if reaction is None:

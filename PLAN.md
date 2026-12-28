@@ -13,7 +13,8 @@ been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and
 [docs/results-since-2009.md](docs/results-since-2009.md) compares old and corrected results.
 
 **Next:** Phase 4, conservation of mass and energy. Its first step is done: an enzyme can now stay bound to its
-substrate. The questions about mass and energy are still open.
+substrate. Mass is defined, a fixed amount per element, and a run
+can be made to conserve it. NAND, Fibonacci and TSP now do. What energy is comes next.
 
 ## 1. What the project was
 
@@ -321,18 +322,72 @@ to bind (b), to react (c) and to release (u) ([docs/language.md](docs/language.m
   now that takes a second enzyme that binds the first pair.
 
 Questions to settle, each with a small experiment:
-- **What is mass?** Candidates: one per particle; the size of its tree; or a mass declared per label. By
-  tree size, does the integer 1000 weigh more than 1?
-- **What does an enzyme weigh?** It is stored as a name and parameters, but its rule may be large. Building
-  one should cost something, or enzymes that copy themselves are free.
+- **What is mass?** Decided: every element of a tree is a motif with a predefined primary structure, so it has a
+  fixed mass. A particle weighs what its elements do. An integer is one element, whatever its value.
+- **What does an enzyme weigh?** This follows: its elements are its rule's instructions, plus its parameters. So an
+  enzyme that copies itself is no longer free.
 - **What is energy?** Perhaps a separate quantity that reactions spend, supplied from outside, like ATP.
   Predation already tracks energy by hand, so it is a natural first test.
-- **How is it enforced?** Reject unbalanced rules when loaded; make an unbalanced reaction fail; or only
-  measure and report. Conditions and `rest...` may make the first impossible for some rules.
-- **Where does the balance go?** Perhaps rules draw on food particles and leave waste, which would also
-  limit runaway growth without an arbitrary cap.
-- **What does it cost the programmer?** Rewrite NAND, Fibonacci and TSP to conserve, and compare rule
-  length, speed and accuracy with the originals.
+- **How is it enforced?** Decided: every reaction is made to balance, by taking up or giving off spare parts
+  (below). One that can't get enough fails.
+- **Where does the balance go?** Into `spare()` particles, which also limit runaway growth.
+- **What does it cost the programmer?** No change to any rule, but a supply to choose.
+
+**Mass in NAND, Fibonacci and TSP (measured).** [`spikes/mass_comparison.py`](spikes/mass_comparison.py) counts each
+kind of element that every reaction adds or removes. The original leaves one thing open: the NAND paper treats a
+new value as the same protein transformed, but its integers were built from one node per set bit. So
+there are two readings. Averages of 20 runs, data only, if every element weighs 1:
+
+| | Start | Highest | End | Created | Destroyed | Reactions that balance |
+|---|---:|---:|---:|---:|---:|---:|
+| NAND, integer is one element | 6,000 | 6,000 | 6,000 | 0 | 0 | 100% |
+| NAND, one per set bit | 7,000 | 7,282 | 7,233 | 53,496 | 53,263 | 24% |
+| Fibonacci, integer is one element | 200 | 2,030 | 300 | 3,600 | 3,500 | 0% |
+| Fibonacci, one per set bit | 400 | 3,281 | 700 | 5,400 | 5,100 | 0% |
+| TSP, integer is one element | 6,500 | 7,592 | 4,296 | 2,000 | 4,204 | 0% |
+| TSP, one per set bit | 15,500 | 21,518 | 12,387 | 9,275 | 12,388 | 0% |
+
+With an integer as one element, what each reaction changes is fixed by its rule, and holds for any masses:
+- *NAND* always balances.
+- *Fibonacci* borrows. A split adds a sum, a query and two integers. A join removes a sum, an answer and three
+  integers. If a query weighs as much as an answer plus an integer, these are equal, every easy answer balances
+  too, and each query ends as an answer of its own mass. So a stock of spare parts would be used and fully returned.
+- *TSP* can't balance alone. Each new city adds an integer, and `refine` destroys whole tours. It would need
+  spare integers, and `refine` would have to give a tour's parts back.
+
+With one element per set bit, the change depends on the values: `extend` alone has 13 kinds of change.
+
+**Decided:** count an integer as one element, whatever its value. It must fit in 64 bits, so it is a register of
+fixed size whose shape holds the value, and computing changes shape, not mass.
+
+An enzyme then weighs 13 to 31 elements, against 3 for a wire. In NAND the 1,000 enzymes hold 17,000 and the 2,000 wires 6,000.
+None of these programs builds enzymes, but one that does would need a large supply.
+
+**Spare parts (built).** `spare()` is a free building block of mass 1, like the amino acids free in a cell. With
+`conserve_mass` on, a reaction takes the spares it needs from its own place or fails, and gives off any left over
+([docs/configuration.md](docs/configuration.md#conserving-mass)). In tests, random programs never change
+their total mass, and an enzyme that copies itself stops when the spares run out.
+
+Sixty runs for each supply. Fibonacci had up to 600 ticks and TSP up to 100:
+
+| Fibonacci spares | Finished | Ticks | | TSP spares | Finished | Ticks |
+|---:|---:|---:|---|---:|---:|---:|
+| not conserving | 60 | 83 | | not conserving | 60 | 33 |
+| 500 | 0 | | | 500 | 0 | |
+| 1,000 | 40 | 201 | | 1,000 | 60 | 39 |
+| 1,500 | 60 | 91 | | 1,501 | 60 | 33 |
+| 3,500 | 60 | 86 | | 2,000 | 60 | 33 |
+
+- *Enough spares cost no speed.* Fibonacci's times vary by about 30 ticks from run to run, so 83 and 86 are the same.
+- *Too few can stop a program for good.* Work that is under way holds every spare, and nothing can finish and give them
+  back, like a computer out of memory. With 500, all of 20 TSP runs and 13 of 20 Fibonacci runs were stuck like this. The
+  other 7 could still react, but only if enough of the few spares left landed together.
+- *Enough can be worked out.* Fibonacci can never borrow more than 100 queries x 7 splits x 5 = 3,500. TSP borrows at most
+  500 paths x 4 = 2,000, and with 1,501 one path must always be able to finish. The programs use 3,500 and 2,000.
+  Fibonacci gives all of it back. Losing tours in TSP become spares too.
+
+*Simplifications.* All spares are alike, though real amino acids differ, and taking up many at once needs them all in one
+place. Both are fair while spares are plentiful.
 
 **Done when** there is a written recommendation backed by those rewrites, and either a per-program
 conservation setting that is checked on every reaction, or a documented reason not to have one.

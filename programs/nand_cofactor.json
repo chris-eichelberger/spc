@@ -4,6 +4,7 @@
   "ticks": 100,
   "places": 1000,
   "constants": { "cofactor": 200 },
+  "conserve_mass": true,
   "infuse": [
     { "copies": 1000, "particles": ["wire(0)", "wire(1)", "nand()"] },
     { "copies": "$cofactor", "particles": ["cofactor()"] }

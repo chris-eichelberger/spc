@@ -9,6 +9,7 @@ from itertools import islice
 from typing import Literal as OneOf
 from typing import Protocol
 
+from spc.mass import SPARE, Masses
 from spc.protein import MAX_INT, MIN_INT, Protein
 from spc.rules import (
     BOUND,
@@ -208,9 +209,18 @@ def _fits(pattern: Pattern, protein: Protein, values: Values, rng: Random) -> bo
 
 
 class Place:
-    """The particles sampled for one tick. Each can be held by at most one reaction."""
+    """The particles that meet in one tick. Each can be held by at most one reaction.
 
-    def __init__(self, particles: Iterable[Protein], tries: int = DEFAULT_TRIES) -> None:
+    Given `masses`, every reaction here must balance.
+    """
+
+    def __init__(
+        self,
+        particles: Iterable[Protein],
+        tries: int = DEFAULT_TRIES,
+        masses: Masses | None = None,
+    ) -> None:
+        self.masses = masses
         self.particles = tuple(particles)
         self.tries = tries
         self.cut_short: Counter[str] = Counter()  # searches stopped by `tries`, by enzyme name
@@ -280,6 +290,25 @@ class Place:
     def _next(self, positions: list[int]) -> int:
         """The first of these positions at or after the start, or else the first of all."""
         return positions[bisect_left(positions, self._start) % len(positions)]
+
+    def balance(
+        self, consumed: Iterable[Protein], emitted: Iterable[Protein]
+    ) -> tuple[list[int], int]:
+        """Make up any difference in mass with spare parts.
+
+        Holds as many as are needed. Returns their positions, and how many to give off instead.
+        """
+        if self.masses is None:
+            return [], 0
+        needed = self.masses.total(emitted) - self.masses.total(consumed)
+        if needed <= 0:
+            return [], -needed
+        spares = self._free.get(SPARE.head, {}).get(SPARE, [])[:needed]
+        if len(spares) < needed:
+            raise Failed(f"{needed} spare() are needed, and {len(spares)} are free")
+        for position in spares:
+            self.hold(position)
+        return spares, 0
 
     def is_held(self, position: int) -> bool:
         return self._held[position]
@@ -359,7 +388,10 @@ def _react(
     consumed, _ = _divide(rule, particles, rng)
     if not emitted and not consumed:
         return None
-    return Reaction(particles, consumed, emitted)
+    spares, surplus = place.balance(consumed, emitted)
+    held.extend(spares)
+    taken = (SPARE,) * len(spares)
+    return Reaction(particles + taken, consumed + taken, emitted + (SPARE,) * surplus)
 
 
 def _choose(rule: Rule, values: Values, rng: Random) -> Outcome:
@@ -419,7 +451,9 @@ def held_values(rules: Mapping[str, Rule], together: Protein, rng: Random) -> Va
     return values
 
 
-def continue_bound(rules: Mapping[str, Rule], together: Protein, rng: Random) -> Reaction | None:
+def continue_bound(
+    rules: Mapping[str, Rule], together: Protein, place: Place, rng: Random
+) -> Reaction | None:
     """Let an enzyme react with what it holds, or release it. None if it goes on holding."""
     values = held_values(rules, together, rng)
     if values is None:
@@ -430,9 +464,11 @@ def continue_bound(rules: Mapping[str, Rule], together: Protein, rng: Random) ->
         outcome = _choose(rule, values, rng)
         if outcome.release:
             return Reaction((), (together,), together.children, "release")
-        emitted = _emit(outcome, values, rng)
+        _, left = _divide(rule, particles, rng)
+        after = (enzyme, *left, *_emit(outcome, values, rng))
+        spares, surplus = place.balance((together,), after)
     except Failed as reason:
         log.debug("%s stays: %s", together, reason)
         return None
-    _, left = _divide(rule, particles, rng)
-    return Reaction((), (together,), (enzyme, *left, *emitted))
+    taken = (SPARE,) * len(spares)
+    return Reaction(taken, (together, *taken), after + (SPARE,) * surplus)

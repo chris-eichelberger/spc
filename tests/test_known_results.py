@@ -86,6 +86,8 @@ def settled_fibonacci(seed: int) -> dict[str, int]:
 def test_fibonacci_settles_on_its_answer() -> None:
     with ProcessPoolExecutor(WORKERS) as pool:
         for final in pool.map(settled_fibonacci, range(16)):
+            # Every spare part that was borrowed has been given back.
+            assert final.pop("spare()") == 3500
             assert final == {"answer(5, 5)": 100, "split()": 100, "join()": 100}
 
 

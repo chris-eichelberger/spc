@@ -77,9 +77,17 @@ class Config(_Section):
     seed: Annotated[int, Field(ge=0)] | None = None
     constants: dict[ConstantName, Constant] = {}
     infuse: Annotated[list[Infusion], Field(min_length=1)]
+    conserve_mass: bool = False
+    masses: dict[ConstantName, Annotated[int, Field(ge=1)]] = {}
     observe: list[Observation] = []
     observe_every: Annotated[int, Field(ge=1)] = 1
     limits: LimitSettings = LimitSettings()
+
+    @model_validator(mode="after")
+    def _masses_are_used(self) -> Self:
+        if self.masses and not self.conserve_mass:
+            raise ValueError("'masses' has no effect unless 'conserve_mass' is true")
+        return self
 
     @model_validator(mode="after")
     def _names_differ(self) -> Self:

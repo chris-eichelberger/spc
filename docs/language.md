@@ -138,6 +138,12 @@ enzyme block():
 
 `programs/michaelis_menten.spc` gives the speeds that follow from these chances.
 
+## Spare parts
+
+If a run [conserves mass](configuration.md#conserving-mass), a reaction also takes up or gives off `spare()`
+particles to make up any difference in mass. You don't write this in the rule. Without enough spares in the same place, the
+reaction fails, or a bound enzyme goes on holding.
+
 ## Enzymes are particles too
 
 An enzyme particle is its rule's name and parameters. One rule can serve many enzymes: `nand(0, 1)` and
