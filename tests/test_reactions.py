@@ -214,8 +214,31 @@ def test_particles_are_chosen_fairly() -> None:
         result, _ = react("consume A(_)", "A(1)", "B(0)", "A(1)", "A(2)", "A(1)", rng=rng)
         assert result is not None
         chosen.update(result[0])
-    # A(1) also gets the turns that start at B(0), as it comes next.
-    assert chosen["A(2)"] / 4000 == pytest.approx(1 / 5, abs=0.03)
+    assert chosen["A(2)"] / 4000 == pytest.approx(1 / 4, abs=0.03)
+
+
+def test_every_combination_is_equally_likely() -> None:
+    """What one pattern binds says nothing about what the next will, and nor does the order."""
+    rng, chosen = random.Random(1), Counter[tuple[str, ...]]()
+    particles = ["A(1)", "A(2)", "A(3)", "B(1)", "B(2)", "C(0)", "C(0)", "C(0)"]
+    for _ in range(12000):
+        result, _ = react("consume A(_) B(_)", *particles, rng=rng)
+        assert result is not None
+        chosen[tuple(result[0])] += 1
+    assert len(chosen) == 6
+    for count in chosen.values():
+        assert count / 12000 == pytest.approx(1 / 6, abs=0.02)
+
+
+def test_enzymes_that_fail_do_not_repeat_each_other() -> None:
+    """Each of 5 tries has 1 chance in 9 of picking the pair that works, whatever others picked."""
+    rules = parse_program("enzyme test(): consume A(x) B(y) when x + y == 0")
+    enzyme, rng = parse_particle("test()", rules), random.Random(1)
+    worked = 0
+    for _ in range(6000):
+        place = Place([Protein(label, n) for label in "AB" for n in (0, 1, 2)])
+        worked += any(activate(rules, enzyme, place, rng) is not None for _ in range(5))
+    assert worked / 6000 == pytest.approx(1 - (8 / 9) ** 5, abs=0.025)
 
 
 def test_a_false_condition_is_not_retried() -> None:

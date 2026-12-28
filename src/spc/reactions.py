@@ -1,11 +1,11 @@
 """Running a rule: binding particles from one place, and working out what changes."""
 
 import logging
-from bisect import bisect_left, insort
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
+from math import log as natural_log
 from typing import Literal as OneOf
 from typing import Protocol
 
@@ -232,7 +232,7 @@ class Place:
         self.cut_short: Counter[str] = Counter()  # searches stopped by `tries`, by enzyme name
         self._held = [False] * len(self.particles)
         self._stuck: set[Protein] = set()
-        # Where each kind of particle is free, in order, grouped by label.
+        # Where each kind of particle is free, grouped by label.
         self._free: dict[str | int, dict[Protein, list[int]]] = {}
         for position, particle in enumerate(self.particles):
             kinds = self._free.setdefault(particle.head, {})
@@ -243,13 +243,11 @@ class Place:
     ) -> tuple[list[int], Values] | None:
         """Hold one free particle for each pattern. Returns their positions and the new values.
 
-        The search starts at a random place and goes round from there, trying other particles until
-        every pattern fits. If nothing works, nothing is held.
+        Each pattern tries what is free in random order, going back to try others until every
+        pattern fits. If nothing works, nothing is held.
         """
         if enzyme in self._stuck:
             return None
-        # If equal enzymes all made the same choice, one false `when` would stop them all.
-        self._start = int(rng.random() * len(self.particles))
         self._tries_left = self.tries
         self._gave_up = False
         found = self._search(patterns, values, rng)
@@ -280,22 +278,31 @@ class Place:
             self.release(position)
         return None
 
-    def _candidates(self, pattern: Pattern, values: Values, rng: Random) -> list[int]:
-        """The next free particle of each kind that might fit, going round from the start."""
+    def _candidates(self, pattern: Pattern, values: Values, rng: Random) -> Iterator[int]:
+        """A free particle of each kind that might fit, in random order.
+
+        Every free particle is equally likely to come first, so a kind with three copies has three
+        shares. Each choice is made afresh: were enzymes to share anything, such as an order to try
+        things in, those that fail a `when` would tend to repeat each other's choices.
+        """
         match pattern:
             case Shape(label):
-                kinds = self._free.get(label, {}).values()
-                following = [self._next(positions) for positions in kinds if positions]
-                return sorted(following, key=lambda p: (p < self._start, p))
+                kinds = [free for free in self._free.get(label, {}).values() if free]
+                if len(kinds) > 1:
+                    # Give every particle a random waiting time. The first of n equal ones comes
+                    # n times as soon on average.
+                    waits = [-natural_log(1 - rng.random()) / len(free) for free in kinds]
+                    order = sorted(range(len(kinds)), key=waits.__getitem__)
+                    kinds = [kinds[i] for i in order]
             case Equals(expr):
                 wanted = evaluate(expr, values, rng)
-                positions = self._free.get(wanted.head, {}).get(wanted)
-                return [self._next(positions)] if positions else []
-        raise TypeError(f"{pattern} cannot stand for a whole particle")
-
-    def _next(self, positions: list[int]) -> int:
-        """The first of these positions at or after the start, or else the first of all."""
-        return positions[bisect_left(positions, self._start) % len(positions)]
+                free = self._free.get(wanted.head, {}).get(wanted)
+                kinds = [free] if free else []
+            case _:
+                raise TypeError(f"{pattern} cannot stand for a whole particle")
+        for free in kinds:
+            # Which of several equal ones matters if they are enzymes, as some have had their turn.
+            yield free[int(rng.random() * len(free))]
 
     def balance(
         self, consumed: Iterable[Protein], emitted: Iterable[Protein]
@@ -345,7 +352,7 @@ class Place:
         if not self._held[position]:
             raise ValueError(f"particle {position} is not held")
         self._held[position] = False
-        insort(self._positions(position), position)
+        self._positions(position).append(position)
 
     def _positions(self, position: int) -> list[int]:
         particle = self.particles[position]

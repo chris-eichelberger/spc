@@ -184,7 +184,7 @@ uv run spc sweep programs/fibonacci.json --runs 60 --plot
 3,000 ticks it reported 202 paths, 193 in the best group, and 12 unfinished.
 
 **Now:** the same cities, looking for the shortest round trip, which is 2,013. In all 60 runs a shortest trip was found
-by tick 10. By tick 36 nothing else was left: no unfinished paths, and only shortest trips.
+by tick 12. By tick 33 nothing else was left: no unfinished paths, and only shortest trips.
 
 **Verdict:** the answer was right. The 12 unfinished paths almost certainly weren't there: their counts stopped changing
 at tick 2670, though plenty of enzymes were left to extend them. The 9 longer paths may be the same. The two
@@ -206,9 +206,9 @@ Ticks until only shortest trips were left, with standard errors:
 
 | Enzymes | Spares, and of each distance | Measured | Derived |
 |---|---|---:|---:|
-| Everywhere on the sheet | 2,000 and 50 | 56 (2) | |
-| Split | 2,000 and 50 | 1,174 (31) | 1,129 |
-| Split, more materials | 6,000 and 150 | 1,072 (42) | 1,031 |
+| Everywhere on the sheet | 2,000 and 50 | 53 (1) | |
+| Split | 2,000 and 50 | 1,186 (25) | 1,129 |
+| Split, more materials | 6,000 and 150 | 1,078 (38) | 1,031 |
 | Split, if every enzyme worked at once | | | 922 |
 
 So movement alone takes 922 ticks. Meeting partners, and waiting for materials to drift to where they are used, add the rest. The derivation uses
@@ -285,7 +285,8 @@ but each burst changes two cerium, as it really does. That returns more bromide,
 - *A round wave spreads from the trigger.* Its radius after 100 ticks is 18 to 19 places in each of six directions, averaged over 10 runs.
 - *The middle goes dark again* while the front is still lit, as the start of a ring.
 - *It never turns back.* No part of the sheet lit up twice in 240 ticks, even where two waves met. Ordinary waves would pass through each other.
-- *Some start by chance.* An untriggered sheet stays dark for about 100 ticks. Then a wave or two may start on its own, as in a real dish.
+- *Some start by chance.* An untriggered sheet usually stays dark for a while, but a wave can start on its own, as in a real dish. One had by tick 76
+  in 10 of 54 sheets.
 
 **Against theory:** the speed should go with the square root of how fast particles move. Speeds are in places per tick, with standard errors:
 

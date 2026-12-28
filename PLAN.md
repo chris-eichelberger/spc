@@ -263,7 +263,7 @@ waits for two answers, so each answer has exactly one use and none can be strand
 settled in about 80 ticks on average, and within 220 in all of 60 runs. Phase 6 has what limits that.
 
 **TSP (done):** five cities, the same ones as 2009. In 60 of 60 runs, all that remained were copies of the
-shortest round trip, 2,013, within 36 ticks. In 2009 the answer was a path that doesn't return home, 1,458, and was also
+shortest round trip, 2,013, within 33 ticks. In 2009 the answer was a path that doesn't return home, 1,458, and was also
 right. More cities would use the same enzymes.
 
 **Predation (done):** wolves and sheep live together. The sheep peak first, the wolves about 50 to 250 ticks later,
@@ -394,11 +394,11 @@ Sixty runs for each supply. Fibonacci had up to 600 ticks and TSP up to 100:
 
 | Fibonacci spares | Finished | Ticks | | TSP spares | Finished | Ticks |
 |---:|---:|---:|---|---:|---:|---:|
-| not conserving | 60 | 83 | | not conserving | 60 | 33 |
+| not conserving | 60 | 83 | | not conserving | 60 | 28 |
 | 500 | 0 | | | 500 | 0 | |
-| 1,000 | 40 | 201 | | 1,000 | 60 | 39 |
-| 1,500 | 60 | 91 | | 1,501 | 60 | 33 |
-| 3,500 | 60 | 86 | | 2,000 | 60 | 33 |
+| 1,000 | 40 | 201 | | 1,000 | 60 | 34 |
+| 1,500 | 60 | 91 | | 1,500 | 60 | 28 |
+| 3,500 | 60 | 86 | | 2,000 | 60 | 28 |
 
 - *Enough spares cost no speed.* Fibonacci's times vary by about 30 ticks from run to run, so 83 and 86 are the same.
 - *Too few can stop a program for good.* Work that is under way holds every spare, and nothing can finish and give them
@@ -577,7 +577,7 @@ each connection the same chance in both directions makes the resting state unifo
   enzymes are placed at random, as in the program itself, it is about 12% more, probably because some places get fewer.
 - *NAND and NOR hold their own ground* (`programs/nand_nor.json`). Wires spread exactly as diffusion says, and each side settles where
   reactions balance movement, as derived ([measurements](docs/results-since-2009.md#nand-against-nor)). If the enzymes wander too, it is a draw.
-- *TSP works with its enzymes split across regions* (`programs/tsp_split.json`). It always finds the shortest trip, but takes 1,174 ticks instead of 56.
+- *TSP works with its enzymes split across regions* (`programs/tsp_split.json`). It always finds the shortest trip, but takes 1,186 ticks instead of 53.
   Movement alone accounts for 922, as derived ([measurements](docs/results-since-2009.md#enzymes-in-separate-regions)).
 - *Slow movement slows reactions.* With 400 places, where A is used up on meeting B and later comes back, reactions per tick were:
 
@@ -740,6 +740,23 @@ isn't needed yet.
 - *Skipping helps some.* A trial of step 2 made two cells 4.7 times as fast, and five others 1.7 to 2 times. The other nine changed by about 10%
   or less, up or down. The trial's results weren't checked, only its speed.
 
+**A trial with NumPy arrays** ([`spikes/arrays.py`](spikes/arrays.py)). Every kind of particle gets a number, and two arrays hold the kind and the place of each particle.
+Movement, and passing over enzymes that can't react, are then whole-array operations. The rest take turns one by one, and what a reaction makes
+is worked out once by the present interpreter, then looked up. On one core, in ms per tick:
+
+| Program | Particles | Engine | Arrays | Times as fast |
+|---|---:|---:|---:|---:|
+| `nand` | 3,000 | 27.6 | 5.8 | 4.7 |
+| | 48,000 | 447 | 106 | 4.2 |
+| `bz_waves` | 114,500 | 349 | 5.1 | 69 |
+| `tsp` | 4,100 | 8.8 | 2.7 | 3.3 |
+| | 65,600 | 196 | 55 | 3.6 |
+
+- *The chemistry is the same,* within chance, in all three programs.
+- *It gains most where most turns fail,* as in the BZ waves. In `nand` and `tsp` the turns taken one by one are what is left.
+- *It covers steps 1 and 2 at once,* so it would replace them. It has no `hold`, membranes, energy or limits yet.
+- Arrow was considered too, but its arrays are made to be read, not changed in every tick.
+
 **First evidence for separability** ([`spikes/strips.py`](spikes/strips.py)). The BZ sheet was cut into strips, one per process, on a computer with 12 cores. Each
 strip sends its neighbours only the particles that cross, and nothing else is shared.
 
@@ -767,8 +784,10 @@ answer.
 1. *Taking the first fit (fixed).* `join()` bound the first sum it met and gave up if that sum's answers were
    missing, even when another sum was ready. Enzymes now try other particles until every pattern fits.
 2. *Everyone trying the same thing (fixed).* Equal enzymes all searched in the same order, so if the first
-   choice fitted but its `when` was false, they all picked it again and all failed. Each now starts from a
-   random particle in its place. TSP settled about four times sooner.
+   choice fitted but its `when` was false, they all picked it again and all failed. Each was then made to start from a
+   random particle in its place, and TSP settled about four times sooner. That was only half right. Going round from one start for every
+   pattern still favoured some particles, so enzymes that failed often repeated each other. Since 2026-12-28 each pattern picks evenly from all that is
+   free, as the language guide says. TSP settles in 28 ticks instead of 33, and no other program changed measurably. The NumPy trial below exposed it.
 3. *Meeting (inherent).* The last sum and its two answers must land in one of V places together, which takes
    about V² ticks. Fibonacci(5) with 100 queries settles in about 39, 83, 308 and 1,208 ticks with 3, 5, 10 and 20
    places: close to 3V². The number of queries hardly matters: 200 in 10 places take 284, and 300 in 5
