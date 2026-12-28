@@ -23,6 +23,7 @@ CONSTANTS = {
     "edible_grass_level": 30, "food_value_of_grass": 30, "sheep_dmr": 1, "wolf_dmr": 1,
     "initial_sheep_energy": 4, "initial_wolf_energy": 20, "reproduction_chance_sheep": 100,
     "reproduction_chance_wolf": 100, "hunting_chance_wolf": 100, "food_value_of_sheep": 20,
+    "bind": 500, "react": 20, "release": 30,
 }  # fmt: skip
 
 
@@ -63,8 +64,8 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
         counts[path.stem] = len(rules)
         assert parse_program(format_program(rules)) == rules
     assert counts == {
-        "fibonacci": 2, "kinetics": 1, "nand_chain": 1, "nand_cofactor": 1, "oscillator": 1,
-        "predation": 9, "tsp": 3,
+        "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
+        "nand_cofactor": 1, "oscillator": 1, "predation": 9, "tsp": 3,
     }  # fmt: skip
 
 
@@ -262,6 +263,10 @@ def test_guide_examples_work() -> None:
         ["key(1)", "lock(1)"],
         ["open(1)"],
     )
+    tries = [attempt(rules, "convert()", "substrate()", seed=seed) for seed in range(20)]
+    assert None in tries  # it doesn't always bind
+    assert (["convert()", "substrate()"], ["bound(convert(), substrate())"]) in tries
+    assert react(rules, "block()", "convert()")[1] == ["bound(block(), convert())"]
     assert react(rules, "shut_down()", "stop(1)", "nand(0, 1)", "nand(1, 2)")[0] == ["nand(1, 2)"]
 
 

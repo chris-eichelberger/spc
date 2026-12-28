@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from spc.protein import MAX_DEPTH, Protein
-from spc.reactions import DEFAULT_TRIES, Place, Reaction, activate
-from spc.rules import Rule
+from spc.reactions import DEFAULT_TRIES, Place, Reaction, activate, continue_bound
+from spc.rules import BOUND, Rule
 from spc.storage import Storage
 
 
@@ -22,7 +22,7 @@ class Limits:
     tries: int = DEFAULT_TRIES  # by one enzyme looking for particles in one tick
 
 
-type Event = tuple[Protein, Reaction]  # an enzyme, and what it did
+type Event = tuple[Protein, Reaction]  # an enzyme, alone or bound, and what it did
 
 
 class Compartment:
@@ -85,10 +85,14 @@ class Compartment:
         place = Place(particles, self.limits.tries)
         events: list[Event] = []
         for position, particle in enumerate(particles):
-            if particle.head not in self.rules or place.is_held(position):
+            is_bound = particle.head == BOUND
+            if place.is_held(position) or not (is_bound or particle.head in self.rules):
                 continue
             place.hold(position)
-            reaction = activate(self.rules, particle, place, self.rng)
+            if is_bound:
+                reaction = continue_bound(self.rules, particle, self.rng)
+            else:
+                reaction = activate(self.rules, particle, place, self.rng)
             if reaction is None:
                 place.release(position)
             else:

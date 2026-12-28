@@ -1,0 +1,17 @@
+{
+  "enzymes": "michaelis_menten.spc",
+  "seed": 1,
+  "ticks": 1000,
+  "places": 2000,
+  "constants": { "enzyme": 50, "substrate": 500, "bind": 500, "react": 20, "release": 30 },
+  "infuse": [
+    { "copies": "$enzyme", "particles": ["convert()"] },
+    { "copies": "$substrate", "particles": ["substrate()"] }
+  ],
+  "observe": [
+    { "name": "substrate", "count": "substrate()" },
+    { "name": "bound", "count": "bound(convert(), substrate())" },
+    { "name": "product", "count": "product()" }
+  ],
+  "observe_every": 10
+}

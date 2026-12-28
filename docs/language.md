@@ -27,8 +27,10 @@ A rule has these lines, in this order. Only the first is always needed.
 | `consume  A(x)  B(y)` | Bind these particles, and destroy them if the reaction succeeds. |
 | `consume one  A(x)  A(y)` | Bind them all, but destroy only one, chosen at random. |
 | `keep  C(z)` | Bind this particle, but don't destroy it. |
+| `hold` | Stay bound to these particles until an outcome happens. See [below](#holding-on). |
 | `when  x < y` | React only if this is true. 0 is false; any other integer is true. |
-| `emit  D(x)  E(y)` | Release these particles. |
+| `emit  D(x)  E(y)` | Produce these particles. |
+| `release` | Let go of everything held, unchanged. |
 
 - Particles on a line are separated by spaces; values inside a particle, by commas.
 - `consume` and `keep` lines can be repeated and mixed. They bind from left to right and top to bottom,
@@ -79,20 +81,62 @@ From tightest to loosest:
 | `min(x, y)`, `max(x, y)` | The smaller, the larger |
 | `chance(5, 100)` | 1 five times in a hundred, otherwise 0. Not allowed in patterns. |
 
-These words are reserved: `enzyme`, `consume`, `one`, `keep`, `when`, `emit`, `and`, `or`, `not`, and the
+These words are reserved: `enzyme`, `consume`, `one`, `keep`, `hold`, `when`, `emit`, `release`, `and`, `or`, `not`, and the
 function names.
 
 ## A reaction is all or nothing
 
 A reaction **fails** if no combination of free particles fits its patterns, no `when` is true, or a step makes no sense:
 dividing by zero, adding a particle to a number, or an integer that doesn't fit in 64 bits. A failed
-reaction changes nothing and releases everything it had bound.
+reaction changes nothing. The enzyme frees what it had bound, unless its rule says `hold`.
 
 When a reaction succeeds, everything it bound is used up for that tick. Kept particles are still there
 next tick.
 
 Failure is normal, because most attempts find nothing to do. To see the reasons, turn on debug logging for
 `spc.reactions`.
+
+## Holding on
+
+Without `hold`, an enzyme binds and reacts at once, and is ready again in the next tick. Real enzymes stay
+bound for a while, and their speeds depend on how long. With `hold`, an enzyme binds in one tick and its
+outcomes wait until the next:
+
+```text
+enzyme convert():
+  consume  substrate()
+  when     chance(500, 1000)
+  hold
+  when     chance(20, 1000)
+  emit     product()
+  when     chance(30, 1000)
+  release
+```
+
+- A `when` before `hold` decides whether to bind. Leave it out to bind whatever fits.
+- In every later tick, the outcomes are tried in order. If no `when` is true, the enzyme goes on holding.
+  With no outcomes at all, it never lets go.
+- An outcome with `emit`, or with only `when`, is a reaction: consumed particles are destroyed, kept ones let
+  go. `release` lets everything go and is not counted as a reaction.
+- The second `when` is reached only if the first is false. So here the chance of release is 98% of 3%.
+
+**While bound, they are one particle:** `bound(convert(), substrate())`, the enzyme first, then what it holds in
+the order of its rule. So a pattern for `substrate()` or `convert()` finds only free ones, and an observer
+can count `bound(convert(), _)`. Only binding makes such a particle, so an enzyme can't emit one it writes
+out itself, but a run may start with some.
+
+**An inhibitor is an enzyme that holds another enzyme.** This one competes with the substrate, as `convert()` fits
+only a free enzyme. One that binds after the substrate would hold `bound(convert(), _)` instead.
+
+```text
+enzyme block():
+  consume  convert()
+  hold
+  when     chance(30, 1000)
+  release
+```
+
+`programs/michaelis_menten.spc` gives the speeds that follow from these chances.
 
 ## Enzymes are particles too
 

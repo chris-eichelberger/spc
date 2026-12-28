@@ -1,6 +1,6 @@
 import random
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 import pytest
 from hypothesis import given, settings
@@ -96,6 +96,34 @@ def test_built_enzymes_join_in() -> None:
     assert "A(6)" in as_text(contents(made))
 
 
+def test_a_bound_enzyme_is_busy_and_so_is_what_it_holds() -> None:
+    source = """
+    enzyme grip(): consume A() hold when 0 release
+    enzyme eat(): consume A()
+    """
+    made = compartment(source, {"grip()": 3, "A()": 5})
+    assert len(made.tick()) == 3
+    assert as_text(contents(made)) == {"bound(grip(), A())": 3, "A()": 2}
+    assert made.tick() == []
+    made.add(parse_particle("eat()"), 9)
+    assert len(made.tick()) == 2  # only the loose ones
+    assert as_text(contents(made)) == {"bound(grip(), A())": 3, "eat()": 9}
+
+
+def test_a_bound_enzyme_can_be_bound_by_another() -> None:
+    source = """
+    enzyme grip(): consume A() hold emit B()
+    enzyme block(): keep bound(grip(), _) hold
+    """
+    outcomes = set()
+    for seed in range(20):
+        made = compartment(source, {"block()": 1, "bound(grip(), A())": 1}, seed=seed)
+        made.tick()
+        outcomes.add(" ".join(sorted(as_text(contents(made)))))
+    # Whichever has the first turn wins. While blocked, the inner enzyme can't react.
+    assert outcomes == {"bound(block(), bound(grip(), A()))", "B() block() grip()"}
+
+
 def test_population_limit() -> None:
     made = compartment(
         "enzyme copy(): keep copy() emit copy()", {"copy()": 2}, limits=Limits(particles=100)
@@ -143,21 +171,38 @@ def programs(draw: st.DrawFn) -> str:
             kind = draw(st.sampled_from(["consume", "consume one", "keep"]))
             patterns = []
             for _ in range(draw(st.integers(2 if kind == "consume one" else 1, 2))):
+                if draw(st.integers(0, 9)) == 0:
+                    patterns.append("bound(...)")
+                    continue
                 inside = draw(st.sampled_from(["_", "1", "new", *names]))
                 if inside == "new":
                     names.append(inside := f"x{len(names)}")
                 patterns.append(f"{draw(st.sampled_from(LABELS + ENZYMES))}({inside})")
             lines.append(f"{kind} {' '.join(patterns)}")
+        holds = draw(st.booleans())
+        if holds:
+            lines.append(draw(st.sampled_from(["hold", "when chance(1, 2) hold"])))
+            lines.append("when chance(1, 4) release")
         value = st.sampled_from(names)
         products = [
             f"{draw(st.sampled_from(LABELS + ENZYMES))}(({draw(value)} + 1) & 3)"
             for _ in range(draw(st.integers(0, 3)))
         ]
-        if draw(st.booleans()):
+        if holds or draw(st.booleans()):
             lines.append(f"when {draw(value)} < 2 or chance(1, 2)")
         lines.append(f"emit {' '.join(products or ['A(0)'])}")
         rules.append(f"enzyme {enzyme}(k):\n  " + "\n  ".join(lines))
     return "\n".join(rules)
+
+
+def loose_parts(particles: Iterable[Protein]) -> Counter[Protein]:
+    """The particles, counting what an enzyme holds as well as the enzyme."""
+    parts: Counter[Protein] = Counter()
+    for particle in particles:
+        parts.update(
+            loose_parts(particle.children) if particle.head == "bound" else Counter([particle])
+        )
+    return parts
 
 
 @settings(max_examples=150)
@@ -172,12 +217,16 @@ def test_the_population_changes_by_exactly_what_reactions_say(
         used: Counter[Protein] = Counter()
         consumed: Counter[Protein] = Counter()
         emitted: Counter[Protein] = Counter()
-        for enzyme, reaction in made.tick():
-            assert Counter(reaction.consumed) <= Counter(reaction.bound)
-            used.update([enzyme, *reaction.bound])
+        for acting, reaction in made.tick():
+            assert Counter(reaction.consumed) <= Counter([acting, *reaction.bound])
+            if reaction.kind != "react":  # binding and releasing only rearrange
+                assert loose_parts(reaction.consumed) == loose_parts(reaction.emitted)
+            used.update([acting, *reaction.bound])
             consumed.update(reaction.consumed)
             emitted.update(reaction.emitted)
         assert used <= before  # nothing is used twice
         after = contents(made)
         assert after == before - consumed + emitted
         assert made.store.total == after.total()
+        for particle in after:  # whatever is bound can be written down and read back
+            assert parse_particle(str(particle), made.rules) == particle

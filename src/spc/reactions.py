@@ -6,10 +6,12 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
+from typing import Literal as OneOf
 from typing import Protocol
 
 from spc.protein import MAX_INT, MIN_INT, Protein
 from spc.rules import (
+    BOUND,
     CONSUME,
     CONSUME_ONE,
     Anything,
@@ -21,6 +23,7 @@ from spc.rules import (
     Literal,
     Make,
     Name,
+    Outcome,
     Pattern,
     Rest,
     Rule,
@@ -50,11 +53,16 @@ class Failed(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Reaction:
-    """What a successful reaction changes. Everything bound is used up for this tick."""
+    """What an enzyme's turn changes. Everything bound is used up for this tick.
+
+    An enzyme that holds its particles takes a turn to bind them, and another to react or to
+    release them. `consumed` and `emitted` then include the enzyme, as it changes form.
+    """
 
     bound: tuple[Protein, ...]
     consumed: tuple[Protein, ...]
     emitted: tuple[Protein, ...]
+    kind: OneOf["react", "bind", "release"] = "react"
 
 
 # --- expressions -------------------------------------------------------------------------------
@@ -307,12 +315,7 @@ def activate(
     The caller must hold the enzyme's own particle, if it is in the place, so that it
     cannot bind itself. Returns None, with every binding released, if nothing happened.
     """
-    rule = rules.get(str(enzyme.head))
-    if rule is None:
-        raise ValueError(f"{enzyme} is not an enzyme")
-    if len(enzyme.children) != len(rule.params):
-        raise ValueError(f"{enzyme} should have {len(rule.params)} parameters")
-
+    rule = _rule_of(rules, enzyme)
     held: list[int] = []
     reaction = None
     try:
@@ -326,40 +329,110 @@ def activate(
     return reaction
 
 
+def _rule_of(rules: Mapping[str, Rule], enzyme: Protein) -> Rule:
+    rule = rules.get(str(enzyme.head))
+    if rule is None:
+        raise ValueError(f"{enzyme} is not an enzyme")
+    if len(enzyme.children) != len(rule.params):
+        raise ValueError(f"{enzyme} should have {len(rule.params)} parameters")
+    return rule
+
+
 def _react(
     rule: Rule, enzyme: Protein, place: Place, rng: Random, held: list[int]
 ) -> Reaction | None:
     values: Values = dict(zip(rule.params, enzyme.children, strict=True))
-    patterns = [p for binding in rule.bindings for p in binding.patterns]
-    bound = place.find(enzyme, patterns, values, rng)
+    bound = place.find(enzyme, rule.patterns, values, rng)
     if bound is None:
         raise Failed("nothing in the place fits")
     positions, values = bound
     held.extend(positions)
-    particles = [place.particles[position] for position in positions]
+    particles = tuple(place.particles[position] for position in positions)
 
+    if rule.hold is not None:
+        if rule.hold.when is not None and not _integer(rule.hold.when, values, rng):
+            raise Failed("the condition for binding does not hold")
+        together = Protein(BOUND, enzyme, *particles)
+        return Reaction(particles, (enzyme, *particles), (together,), "bind")
+
+    emitted = _emit(_choose(rule, values, rng), values, rng) if rule.outcomes else ()
+    consumed, _ = _divide(rule, particles, rng)
+    if not emitted and not consumed:
+        return None
+    return Reaction(particles, consumed, emitted)
+
+
+def _choose(rule: Rule, values: Values, rng: Random) -> Outcome:
+    """The first outcome whose condition is true."""
+    for outcome in rule.outcomes:
+        if outcome.when is None or _integer(outcome.when, values, rng):
+            return outcome
+    raise Failed("no condition holds")
+
+
+def _emit(outcome: Outcome, values: Values, rng: Random) -> tuple[Protein, ...]:
     emitted: list[Protein] = []
-    if rule.outcomes:
-        for outcome in rule.outcomes:
-            if outcome.when is None or _integer(outcome.when, values, rng):
-                break
-        else:
-            raise Failed("no condition holds")
-        for expr in outcome.emit:
-            particle = evaluate(expr, values, rng)
-            if particle.is_int:
-                raise Failed(f"cannot emit {particle}: an integer is not a particle")
-            emitted.append(particle)
+    for expr in outcome.emit:
+        particle = evaluate(expr, values, rng)
+        if particle.is_int:
+            raise Failed(f"cannot emit {particle}: an integer is not a particle")
+        emitted.append(particle)
+    return tuple(emitted)
 
+
+def _divide(
+    rule: Rule, particles: Iterable[Protein], rng: Random
+) -> tuple[tuple[Protein, ...], tuple[Protein, ...]]:
+    """Which of the bound particles a reaction consumes, and which it leaves."""
     consumed: list[Protein] = []
+    left: list[Protein] = []
     remaining = iter(particles)
     for binding in rule.bindings:
         group = list(islice(remaining, len(binding.patterns)))
         if binding.kind == CONSUME:
             consumed.extend(group)
-        elif binding.kind == CONSUME_ONE:
-            consumed.append(group[int(rng.random() * len(group))])
+            continue
+        if binding.kind == CONSUME_ONE:
+            consumed.append(group.pop(int(rng.random() * len(group))))
+        left.extend(group)
+    return tuple(consumed), tuple(left)
 
-    if not emitted and not consumed:
+
+# --- enzymes that hold what they bind ----------------------------------------------------------
+
+
+def held_values(rules: Mapping[str, Rule], together: Protein, rng: Random) -> Values | None:
+    """What each name stands for in a `bound(...)` particle, or None if no enzyme could make it."""
+    if together.head != BOUND or not together.children:
         return None
-    return Reaction(tuple(particles), tuple(consumed), tuple(emitted))
+    enzyme, *particles = together.children
+    rule = rules.get(str(enzyme.head))
+    if rule is None or rule.hold is None or len(enzyme.children) != len(rule.params):
+        return None
+    if len(particles) != len(rule.patterns):
+        return None
+    values: Values | None = dict(zip(rule.params, enzyme.children, strict=True))
+    for pattern, particle in zip(rule.patterns, particles, strict=True):
+        if values is None:
+            return None
+        values = match_pattern(pattern, particle, values, rng)
+    return values
+
+
+def continue_bound(rules: Mapping[str, Rule], together: Protein, rng: Random) -> Reaction | None:
+    """Let an enzyme react with what it holds, or release it. None if it goes on holding."""
+    values = held_values(rules, together, rng)
+    if values is None:
+        raise ValueError(f"{together} is not something an enzyme could hold")
+    enzyme, *particles = together.children
+    rule = _rule_of(rules, enzyme)
+    try:
+        outcome = _choose(rule, values, rng)
+        if outcome.release:
+            return Reaction((), (together,), together.children, "release")
+        emitted = _emit(outcome, values, rng)
+    except Failed as reason:
+        log.debug("%s stays: %s", together, reason)
+        return None
+    _, left = _divide(rule, particles, rng)
+    return Reaction((), (together,), (enzyme, *left, *emitted))

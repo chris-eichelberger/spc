@@ -64,7 +64,8 @@ As in a real solution, reactions speed up when there is more to react, and slow 
 particles are spread over a larger volume. With E enzymes and S substrates in V places:
 
 - When both are scarce (well under one per place), about E·S/V react per tick. This is the law of mass action.
-- When substrate is plentiful, nearly every enzyme finds some, so about E react per tick.
+- When substrate is plentiful, nearly every enzyme finds some, so about E react per tick. Enzymes that
+  [hold on](language.md#holding-on) to their substrate are slower, by as much as their rule says.
 - Particles that take no part make no difference.
 
 A reaction that needs three scarce particles is much slower, as all three must land in one place: a given three

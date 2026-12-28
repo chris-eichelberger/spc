@@ -6,7 +6,7 @@ import pytest
 
 from spc.language import parse_particle, parse_pattern, parse_program
 from spc.protein import MAX_INT, MIN_INT, Protein
-from spc.reactions import Place, activate, match_pattern
+from spc.reactions import Place, activate, continue_bound, match_pattern
 
 type Changes = tuple[list[str], list[str]]  # what was consumed, and what was emitted
 
@@ -303,6 +303,79 @@ def test_parameters_can_be_particles() -> None:
 def test_captured_particles_can_be_bound_and_emitted() -> None:
     result, _ = react("consume box(p) p emit p", "box(key(1))", "key(2)", "key(1)")
     assert result == (["box(key(1))", "key(1)"], ["key(1)"])
+
+
+def bound_outcomes(body: str, *particles: str, turns: int = 1) -> list[tuple[str, list[str]]]:
+    """Bind once, then give the bound enzyme many separate turns: what kind, and what is left."""
+    rules = parse_program(f"enzyme test(): {body}")
+    rng = random.Random(0)
+    place = Place(map(parse_particle, particles))
+    first = activate(rules, parse_particle("test()", rules), place, rng)
+    assert first is not None
+    assert first.kind == "bind"
+    [together] = first.emitted
+    assert Counter(together.children) == Counter(first.consumed)
+    results = []
+    for _ in range(turns):
+        later = continue_bound(rules, together, rng)
+        if later is None:
+            results.append(("stay", [str(together)]))
+        else:
+            assert later.consumed == (together,)
+            results.append((later.kind, sorted(map(str, later.emitted))))
+    return results
+
+
+def test_an_enzyme_can_hold_what_it_binds() -> None:
+    body = "consume A(x) keep B(_) hold when x == {} emit C(x + 1)"
+    data = ("A(1)", "B(7)")
+    assert bound_outcomes(body.format(1), *data) == [("react", ["B(7)", "C(2)", "test()"])]
+    assert bound_outcomes(body.format(2), *data) == [("stay", ["bound(test(), A(1), B(7))"])]
+    # Something that makes no sense is not an outcome either.
+    assert bound_outcomes("consume A(x) hold emit C(1 / 0)", "A(1)")[0][0] == "stay"
+
+
+def test_release_puts_everything_back() -> None:
+    body = "consume A(_) consume one A(_) A(_) keep B(_) hold release"
+    everything = ["A(1)", "A(2)", "A(3)", "B(4)"]
+    assert bound_outcomes(body, *everything) == [("release", [*everything, "test()"])]
+
+
+def test_hold_with_no_outcome_never_lets_go() -> None:
+    assert {kind for kind, _ in bound_outcomes("keep A() hold", "A()", turns=50)} == {"stay"}
+
+
+def test_consume_one_is_decided_when_a_bound_enzyme_reacts() -> None:
+    left = Counter(
+        kept[0] for _, kept in bound_outcomes("consume one A(1) A(2) hold emit B()", "A(1)", "A(2)",
+                                              turns=1000)
+    )  # fmt: skip
+    assert set(left) == {"A(1)", "A(2)"}
+    assert left["A(1)"] == pytest.approx(500, abs=65)
+
+
+def test_each_outcome_has_its_own_chance() -> None:
+    body = "consume A() hold when chance(1, 10) emit B() when chance(2, 10) release"
+    kinds = Counter(kind for kind, _ in bound_outcomes(body, "A()", turns=20000))
+    # The second is tried only if the first didn't happen.
+    assert kinds["react"] / 20000 == pytest.approx(0.1, abs=0.01)
+    assert kinds["release"] / 20000 == pytest.approx(0.9 * 0.2, abs=0.012)
+
+
+def test_a_condition_before_hold_decides_whether_to_bind() -> None:
+    rules = parse_program("enzyme test(): consume A(x) when x > 1 hold emit B()")
+    enzyme, rng = parse_particle("test()", rules), random.Random(0)
+    refused = Place([Protein("A", 1)])
+    assert activate(rules, enzyme, refused, rng) is None
+    assert refused.free() == [Protein("A", 1)]
+    assert activate(rules, enzyme, Place([Protein("A", 2)]), rng) is not None
+
+
+def test_continuing_what_no_enzyme_holds_is_an_error() -> None:
+    rules = parse_program("enzyme go(): keep A(1) hold")
+    for text in ("A(1)", "bound(go())", "bound(go(), A(2))"):
+        with pytest.raises(ValueError, match="could hold"):
+            continue_bound(rules, parse_particle(text), random.Random(0))
 
 
 def test_places_reject_double_hold_and_release() -> None:

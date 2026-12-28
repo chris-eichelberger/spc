@@ -25,6 +25,7 @@ from spc.rules import (
     Call,
     Equals,
     Expr,
+    Hold,
     Literal,
     Make,
     Name,
@@ -100,6 +101,19 @@ enzyme nand(from, to):
         ("emit A(1" + "+1" * 200, "too long"),
         ("emit A(1) enzyme test(): emit A(1)", "already defined"),
         ("emit @", "unexpected '@'"),
+        ("hold emit A(1)", "nothing to hold"),
+        ("keep A(1) hold hold", "only one 'hold'"),
+        ("keep A(1) when 1 when 2 hold", "only one 'when'"),
+        ("keep A(1) emit B(1) hold", "no 'emit', can come before 'hold'"),
+        ("keep A(1) release", "'release' needs a 'hold' before it"),
+        ("keep A(1) hold when 1 emit B(1) release", "a 'when' of its own"),
+        ("keep A(1) hold release when 1 emit B(1)", "'release' without 'when' must be the only"),
+        ("keep A(1) hold consume B(1)", "'consume' must come before"),
+        ("emit bound(test())", "only an enzyme with 'hold' can make"),
+        ("consume bound(test(), _)", "test is not an enzyme with 'hold'"),
+        ("consume bound(A(), _)", "A is not an enzyme with 'hold'"),
+        ("consume bound()", "starts with an enzyme"),
+        ("keep A(1) bound(test(), _) hold", "test holds 2 particles, not 1"),
     ],
 )
 def test_errors_in_a_rule(body: str, message: str) -> None:
@@ -117,6 +131,7 @@ def test_errors_in_a_rule(body: str, message: str) -> None:
         ("enzyme a(x, x): emit A()", "two parameters have the same name"),
         ("enzyme a(5): emit A()", "expected a parameter name, found '5'"),
         ("enzyme emit(): emit A()", "'emit' is a reserved word"),
+        ("enzyme bound(): emit A()", "'bound' is the label of an enzyme with what it holds"),
         ("enzyme a():\n  emit B()\n\nenzym b():\n emit A()", "line 4, column 1"),
         ("enzyme a():\n  emit b(1)\nenzyme b(x, y): emit A()", "line 2, column 8: enzyme b has 2"),
     ],
@@ -125,6 +140,38 @@ def test_errors_between_rules(source: str, message: str) -> None:
     with pytest.raises(ParseError) as error:
         parse_program(source)
     assert message in str(error.value)
+
+
+def test_formatted_hold() -> None:
+    source = """\
+enzyme convert(n):
+  consume  A(x)
+  when     x < n
+  hold
+  when     chance(1, 10)
+  emit     B(x)
+  when     chance(2, 10)
+  release
+"""
+    assert format_program(parse_program(source)) == source
+
+
+def test_bound_particles_must_be_something_an_enzyme_could_hold() -> None:
+    rules = parse_program("enzyme grip(n): keep A(x) B(x, n) hold  enzyme bump(): consume A(x)")
+    good = "bound(grip(2), A(1), B(1, 2))"
+    assert str(parse_particle(good, rules)) == good
+    for pattern in ("bound(grip(_), _, _)", "bound(grip(2), ...)", "bound(...)", "bound(_, A(1))"):
+        parse_pattern(pattern, rules)
+    for bad in (
+        "bound()",
+        "bound(1)",
+        "bound(grip(2))",
+        "bound(grip(2), A(1), B(3, 2))",
+        "bound(bump(), A(1))",
+        "C(bound(A(1), A(1)))",
+    ):
+        with pytest.raises(ParseError, match="could make bound"):
+            parse_particle(bad, rules)
 
 
 def test_constants() -> None:
@@ -240,7 +287,15 @@ def rules(draw: st.DrawFn, name: str = "rule") -> Rule:
             for count in draw(st.lists(st.integers(0, 2), min_size=1, max_size=3))
         ]
         outcomes.append(Outcome(Literal(1), (product(),)))
-    return Rule(name, params, tuple(bindings), tuple(outcomes))
+    hold = None
+    if draw(st.booleans()) and bindings:
+        hold = Hold(draw(st.one_of(st.none(), expressions(names))))
+        if draw(st.booleans()):
+            outcomes.insert(0, Outcome(draw(expressions(names)), (), release=True))
+            outcomes = [o for o in outcomes if o.when is not None]
+        elif draw(st.booleans()):
+            outcomes = [Outcome(None, (), release=True)] * draw(st.integers(0, 1))
+    return Rule(name, params, tuple(bindings), tuple(outcomes), hold)
 
 
 @given(expressions(set(), 4))
@@ -265,7 +320,9 @@ def test_particle_round_trip(value: int | Protein) -> None:
 
 def test_reserved_words_cover_the_grammar() -> None:
     assert (
-        set(FUNCTIONS) | {"and", "or", "not", "enzyme", "consume", "one", "keep", "when", "emit"}
+        set(FUNCTIONS)
+        | {"and", "or", "not", "enzyme", "consume", "one", "keep", "when", "emit"}
+        | {"hold", "release"}
         == RESERVED
     )
     assert not RESERVED & set(COMPARISONS)

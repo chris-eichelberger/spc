@@ -171,6 +171,9 @@ CONSUME = "consume"
 CONSUME_ONE = "consume one"
 KEEP = "keep"
 
+# The label of an enzyme together with what it holds: `bound(enzyme(), A(1), B(2))`.
+BOUND = "bound"
+
 
 @dataclass(frozen=True, slots=True)
 class Binding:
@@ -181,11 +184,19 @@ class Binding:
 
 
 @dataclass(frozen=True, slots=True)
+class Hold:
+    """The enzyme stays bound to its particles until an outcome happens."""
+
+    when: Expr | None  # the condition for binding them at all
+
+
+@dataclass(frozen=True, slots=True)
 class Outcome:
-    """A `when` and its `emit`; either may be missing."""
+    """A `when` and its `emit` or `release`; either may be missing."""
 
     when: Expr | None
     emit: tuple[Make | Name, ...]
+    release: bool = False  # let everything go unchanged
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,14 +207,25 @@ class Rule:
     params: tuple[str, ...]
     bindings: tuple[Binding, ...]
     outcomes: tuple[Outcome, ...]
+    hold: Hold | None = None
+
+    @property
+    def patterns(self) -> tuple[Pattern, ...]:
+        return tuple(p for binding in self.bindings for p in binding.patterns)
 
     def __str__(self) -> str:
         lines = [(b.kind, "  ".join(map(str, b.patterns))) for b in self.bindings]
+        if self.hold is not None:
+            if self.hold.when is not None:
+                lines.append(("when", str(self.hold.when)))
+            lines.append(("hold", ""))
         for outcome in self.outcomes:
             if outcome.when is not None:
                 lines.append(("when", str(outcome.when)))
             if outcome.emit:
                 lines.append(("emit", "  ".join(map(str, outcome.emit))))
+            if outcome.release:
+                lines.append(("release", ""))
         width = max((len(keyword) for keyword, _ in lines), default=0) + 2
-        body = "\n".join(f"  {keyword:<{width}}{text}" for keyword, text in lines)
+        body = "\n".join(f"  {keyword:<{width}}{text}".rstrip() for keyword, text in lines)
         return f"enzyme {self.name}({', '.join(self.params)}):\n{body}"

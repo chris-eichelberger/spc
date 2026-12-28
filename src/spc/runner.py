@@ -16,7 +16,7 @@ from spc.config import Config, ConfigError, read_text
 from spc.engine import Compartment, LimitReached, Limits
 from spc.language import ParseError, parse_particle, parse_pattern, parse_program
 from spc.observe import CountObserver, MinimumObserver, Observer, SumObserver
-from spc.rules import Pattern
+from spc.rules import BOUND, Pattern
 from spc.storage import ExactCounts, Storage
 
 type Row = dict[str, int | None]  # None where there was nothing to measure
@@ -114,12 +114,16 @@ class Simulation:
     def rows(self) -> Iterator[Row]:
         """Run, yielding measurements at the start, at each interval, and at the end.
 
-        Reactions are counted since the previous row.
+        Reactions are counted since the previous row. Binding and releasing are not reactions.
         """
         yield self._row(Counter())
         recent: Counter[str] = Counter()
         while self.tick < self.config.ticks:
-            fired = Counter(str(enzyme.head) for enzyme, _ in self.compartment.tick())
+            fired = Counter(
+                str((acting.children[0] if acting.head == BOUND else acting).head)
+                for acting, reaction in self.compartment.tick()
+                if reaction.kind == "react"
+            )
             self.tick += 1
             recent += fired
             self.reactions += fired

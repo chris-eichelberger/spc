@@ -237,49 +237,104 @@ def test_substrate_runs_down_at_the_expected_speed() -> None:
         left -= expected_speed(1000, round(left), 5000)
 
 
-BINDING = """
-enzyme collide(): consume free() substrate() emit complex()
-enzyme part(): consume complex() when chance(25, 1000) emit free() substrate()
+# An enzyme with a substrate that never runs out, as each product turns straight back into it.
+HOLDING = """
+enzyme convert():
+  consume substrate() when chance(500, 1000) hold
+  when chance($react, 1000) emit substrate()
+  when chance(30, 1000) release
+
+enzyme block(): consume convert() hold when chance(30, 1000) release
 """
-BINDING_PLACES = 400
-HELPERS = {"collide": 5, "part": 2}  # in each place, on average
-# Each `part` in the same place as a complex has a try at it, and their number is Poisson.
-RELEASE = 1 - math.exp(-HELPERS["part"] * 25 / 1000)
+HOLDING_PLACES = 2000
 
 
-def bound_speed(enzyme: int, substrate: int, seed: int) -> float:
-    """How often complexes come apart per tick, once the number of them is steady."""
-    rules = parse_program(BINDING)
-    made = Compartment(rules, ExactCounts(), BINDING_PLACES, random.Random(seed))
-    for head, copies in (("free", enzyme), ("substrate", substrate)):
+def held(enzyme: int, substrate: int, inhibitor: int, react: int, seed: int) -> tuple[float, float]:
+    """Once steady: reactions per tick, and how many enzymes hold a substrate."""
+    rules = parse_program(HOLDING, {"react": react})
+    made = Compartment(rules, ExactCounts(), HOLDING_PLACES, random.Random(seed))
+    for head, copies in (("convert", enzyme), ("substrate", substrate), ("block", inhibitor)):
         made.add(Protein(head), copies)
-    for head, copies in HELPERS.items():
-        made.add(Protein(head), copies * BINDING_PLACES)
-    for _ in range(100):
+    for _ in range(200):
         made.tick()
-    return statistics.mean(
-        sum(enzyme.head == "part" for enzyme, _ in made.tick()) for _ in range(600)
-    )
+    together = Protein("bound", Protein("convert"), Protein("substrate"))
+    reactions = complexes = 0
+    ticks = 1500
+    for _ in range(ticks):
+        reactions += sum(
+            acting == together and reaction.kind == "react" for acting, reaction in made.tick()
+        )
+        complexes += made.store.count(together.__eq__)
+    return reactions / ticks, complexes / ticks
 
 
-def test_enzymes_that_stay_bound_follow_michaelis_menten() -> None:
-    """Nothing here is fitted: the top speed and the constant both follow from the rules.
+def expected_held(enzyme: int, substrate: int, inhibitor: int, react: int) -> float:
+    """How many enzymes hold a substrate when as many bind in each tick as come apart.
 
-    An enzyme and a substrate meet with chance 1 / places, and a complex parts with chance RELEASE.
-    So the top speed is RELEASE * enzyme, and the constant is RELEASE * places.
+    A free enzyme meets something with chance 1 - (1 - 1 / places) ** copies. If it meets both a
+    substrate and an inhibitor, either is equally likely to have the first turn.
     """
-    constant = RELEASE * BINDING_PLACES
-    cases = [(20, 10), (20, 20), (20, 40), (20, 160), (40, 160)]
+    apart = react / 1000 + (1 - react / 1000) * 0.03
+    miss = 1 - 1 / HOLDING_PLACES
+    complexes = blocked = 0.0
+    for _ in range(5000):
+        free = enzyme - complexes - blocked
+        binds = 0.5 * (1 - miss ** (substrate - complexes))
+        blocks = 1 - miss ** (inhibitor - blocked)
+        complexes += 0.1 * (free * binds * (1 - blocks / 2) - apart * complexes)
+        blocked += 0.1 * (free * blocks * (1 - binds / 2) - 0.03 * blocked)
+    return complexes
+
+
+def test_enzymes_that_hold_their_substrate_follow_michaelis_menten() -> None:
+    """Nothing here is fitted: the top speed and both constants follow from the rules.
+
+    With chances b to bind, c to react and u to release, and r = c + (1 - c) * u for coming apart,
+    speed = c * E * S / (K * (1 + I / Ki) + S), where K = r * places / b, Ki = u * places, and S and
+    I are what is free. An inhibitor that binds the enzyme raises K but not the top speed.
+    """
+    cases = [
+        (enzyme, substrate, inhibitor, react)
+        for enzyme, inhibitor, react in ((40, 0, 20), (80, 0, 20), (40, 0, 60), (40, 150, 20))
+        for substrate in (60, 200, 800)
+    ]
+    cases.append((40, 200, 0, 0))  # binding alone, which must reach equilibrium
     jobs = [(*case, seed) for case in cases for seed in range(8)]
     with ProcessPoolExecutor(WORKERS) as pool:
-        speeds = list(pool.map(bound_speed, *zip(*jobs, strict=True)))
-    for i, (enzyme, substrate) in enumerate(cases):
-        # The equation is about free substrate, which is what complexes don't hold.
-        b = enzyme + substrate + constant
-        complexes = (b - math.sqrt(b * b - 4 * enzyme * substrate)) / 2
-        free = substrate - complexes
-        predicted = RELEASE * enzyme * free / (constant + free)
-        assert statistics.mean(speeds[8 * i : 8 * i + 8]) == pytest.approx(predicted, rel=0.07)
+        results = list(pool.map(held, *zip(*jobs, strict=True), chunksize=1))
+    for i, case in enumerate(cases):
+        enzyme, substrate, inhibitor, react = case
+        c, group = react / 1000, results[8 * i : 8 * i + 8]
+        complexes = expected_held(*case)
+        for measured, predicted in zip(
+            zip(*group, strict=True), (c * complexes, complexes), strict=True
+        ):
+            error = statistics.stdev(measured) / len(measured) ** 0.5
+            assert statistics.mean(measured) == pytest.approx(predicted, abs=4 * error)
+            assert error <= 0.05 * predicted  # so that this could fail
+        if inhibitor == 0:
+            # The textbook equation counts every meeting, though an enzyme that meets two substrates
+            # in a tick can use only one. So it is too high, by a share of at most S / (2 * places).
+            constant = (c + (1 - c) * 0.03) * HOLDING_PLACES / 0.5
+            free = substrate - complexes
+            textbook = enzyme * free / (constant + free)
+            assert 1 - free / (2 * HOLDING_PLACES) <= complexes / textbook <= 1
+
+
+def test_michaelis_menten_program_uses_up_its_substrate_on_time() -> None:
+    with ProcessPoolExecutor(WORKERS) as pool:
+        runs = list(pool.map(partial(with_constants, "michaelis_menten", 1000), range(8)))
+    free, complexes, product = 500.0, 0.0, 0.0
+    for tick in range(1001):
+        if tick % 10 == 0:
+            for name, amount in (("substrate", free), ("bound", complexes), ("product", product)):
+                average = statistics.mean(run[tick // 10][name] for run in runs)
+                assert average == pytest.approx(amount, abs=15 if name != "bound" else 5)
+        binds = (50 - complexes) * 0.5 * (1 - (1 - 1 / 2000) ** free)
+        reacts, releases = 0.02 * complexes, 0.98 * 0.03 * complexes
+        free += releases - binds
+        complexes += binds - reacts - releases
+        product += reacts
 
 
 def nand_with_cofactor(cofactor: int, seed: int) -> list[dict[str, int]]:

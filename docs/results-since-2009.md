@@ -111,8 +111,9 @@ aren't comparable, because 2009 looked at 100 particles per tick; their shapes a
 - The fall after the peak, mentioned in a footnote, was the window again. In real life more substrate doesn't do
   that to a simple enzyme.
 - The comparison with acetylcholinesterase, about 39,000 times faster, rests on the same seconds.
-- This program can't show Michaelis-Menten kinetics, because its enzymes are never busy: each reacts at once. When
-  enzymes stay bound for a while, the engine does follow that equation, with its predicted constants.
+- This program can't show Michaelis-Menten kinetics, because its enzymes are never busy: each reacts at once. With
+  `hold`, enzymes stay bound for a while, and the engine does follow that equation, with its predicted constants.
+  `programs/michaelis_menten.json` runs it.
 
 ```bash
 uv run spc sweep programs/kinetics.json --ticks 11 --vary substrate=100,1000,1300,3000,7000 --plot

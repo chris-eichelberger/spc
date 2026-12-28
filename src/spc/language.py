@@ -6,8 +6,9 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 
 from spc.protein import MAX_DEPTH, MAX_INT, MIN_INT, Protein
-from spc.reactions import Failed, evaluate
+from spc.reactions import Failed, evaluate, held_values
 from spc.rules import (
+    BOUND,
     COMPARISONS,
     CONSUME,
     CONSUME_ONE,
@@ -21,6 +22,7 @@ from spc.rules import (
     Call,
     Equals,
     Expr,
+    Hold,
     Literal,
     Make,
     Name,
@@ -33,7 +35,9 @@ from spc.rules import (
     Unary,
 )
 
-KEYWORDS = frozenset({"enzyme", "consume", "one", "keep", "when", "emit", "and", "or", "not"})
+KEYWORDS = frozenset(
+    {"enzyme", "consume", "one", "keep", "hold", "when", "emit", "release", "and", "or", "not"}
+)
 RESERVED = KEYWORDS | FUNCTIONS.keys()
 
 _TOKEN = re.compile(
@@ -74,6 +78,7 @@ class _Use:
     has_rest: bool
     in_pattern: bool
     position: int
+    first: str | None = None  # the label of its first child, in a pattern
 
 
 class _Parser:
@@ -86,6 +91,7 @@ class _Parser:
         self.names: set[str] = set()  # names that have a value at this point
         self.rests: set[str] = set()  # the same, for `name...`
         self.uses: list[_Use] = []
+        self.in_enzyme = False
 
     # --- tokens
 
@@ -259,6 +265,9 @@ class _Parser:
     def make(self) -> Make:
         position = self.peek().position
         label = self.new_name("a particle")
+        if label == BOUND and self.in_enzyme:
+            message = "only an enzyme with 'hold' can make a bound(...) particle, by binding"
+            raise self.error(message, position)
         self.take()
         children = self.comma_separated(label, self._child)
         has_rest = any(isinstance(c, Spread) for c in children)
@@ -293,7 +302,8 @@ class _Parser:
         self.take()
         parts = self.nested(lambda: self.comma_separated(label, self._part))
         has_rest = bool(parts) and isinstance(parts[-1], Rest)
-        self.uses.append(_Use(label, len(parts) - has_rest, has_rest, True, position))
+        first = parts[0].label if parts and isinstance(parts[0], Shape) else None
+        self.uses.append(_Use(label, len(parts) - has_rest, has_rest, True, position, first))
         return Shape(label, parts)
 
     def _part(self) -> Pattern | Rest:
@@ -339,7 +349,9 @@ class _Parser:
         while self.peek().kind != "end":
             token = self.take()
             if token.text != "enzyme":
-                message = f"expected consume, keep, when, emit or enzyme, found {token}"
+                message = (
+                    f"expected consume, keep, hold, when, emit, release or enzyme, found {token}"
+                )
                 raise self.error(
                     message if rules else f"expected 'enzyme', found {token}", token.position
                 )
@@ -354,6 +366,9 @@ class _Parser:
     def rule(self) -> Rule:
         start = self.peek().position
         name = self.new_name("a name after 'enzyme'")
+        if name == BOUND:
+            raise self.error("'bound' is the label of an enzyme with what it holds", start)
+        self.in_enzyme = True
         self.expect("(", "after the enzyme's name")
         params = self.comma_separated(name, lambda: self.new_name("a parameter name"))
         if len(set(params)) < len(params):
@@ -365,20 +380,31 @@ class _Parser:
         while self.peek().text in (CONSUME, KEEP):
             bindings.append(self.binding())
         outcomes: list[Outcome] = []
-        while self.peek().text in ("when", "emit"):
+        hold = None
+        while self.peek().text in ("when", "emit", "hold", "release"):
+            if self.peek().text == "hold":
+                hold = self.hold(bindings, outcomes, hold)
+                outcomes = []
+                continue
             if outcomes and outcomes[-1].when is None:
-                message = "an 'emit' without 'when' must be the only outcome"
+                word = "release" if outcomes[-1].release else "emit"
+                message = f"{word!r} without 'when' must be the only outcome"
                 raise self.error(message, self.peek().position)
             if outcomes and self.peek().text == "emit":
                 message = "put everything in one 'emit', or start another 'when'"
                 raise self.error(message, self.peek().position)
-            outcomes.append(self.outcome())
+            if outcomes and self.peek().text == "release":
+                message = "'release' puts everything back, so it needs a 'when' of its own"
+                raise self.error(message, self.peek().position)
+            outcomes.append(self.outcome(hold))
         if self.peek().text in (CONSUME, KEEP):
-            message = f"{self.peek()} must come before 'when' and 'emit'"
+            message = f"{self.peek()} must come before 'hold', 'when' and 'emit'"
             raise self.error(message, self.peek().position)
-        if all(b.kind == KEEP for b in bindings) and not any(o.emit for o in outcomes):
+        self.in_enzyme = False
+        idle = hold is None and all(b.kind == KEEP for b in bindings)
+        if idle and not any(o.emit for o in outcomes):
             raise self.error(f"enzyme {name} never consumes or emits anything", start)
-        return Rule(name, params, tuple(bindings), tuple(outcomes))
+        return Rule(name, params, tuple(bindings), tuple(outcomes), hold)
 
     def binding(self) -> Binding:
         keyword = self.take()
@@ -389,8 +415,26 @@ class _Parser:
             raise self.error(message, keyword.position)
         return Binding(kind, patterns)
 
-    def outcome(self) -> Outcome:
+    def hold(self, bindings: list[Binding], before: list[Outcome], already: Hold | None) -> Hold:
+        """`hold`, given what came before it: at most a `when`, the condition for binding."""
+        keyword = self.take()
+        if already is not None:
+            raise self.error("an enzyme has only one 'hold'", keyword.position)
+        if not bindings:
+            message = "there is nothing to hold; put 'consume' or 'keep' first"
+            raise self.error(message, keyword.position)
+        if len(before) > 1 or any(outcome.emit for outcome in before):
+            message = "only one 'when', and no 'emit', can come before 'hold'"
+            raise self.error(message, keyword.position)
+        return Hold(before[0].when if before else None)
+
+    def outcome(self, hold: Hold | None) -> Outcome:
         when = self.expression() if self.accept("when") else None
+        if self.peek().text == "release":
+            if hold is None:
+                raise self.error("'release' needs a 'hold' before it", self.peek().position)
+            self.take()
+            return Outcome(when, (), release=True)
         emit = self.particles(self.product, "emit") if self.accept("emit") else ()
         return Outcome(when, emit)
 
@@ -416,6 +460,8 @@ class _Parser:
 
     def check_uses(self, rules: Mapping[str, Rule]) -> None:
         for use in self.uses:
+            if use.label == BOUND and use.in_pattern and rules:
+                self.check_bound(use, rules)
             if use.label not in rules:
                 continue
             expected = len(rules[use.label].params)
@@ -425,6 +471,21 @@ class _Parser:
             if use.count > expected or (use.count < expected and not use.has_rest):
                 message = f"enzyme {use.label} has {expected} parameters, not {use.count}"
                 raise self.error(message, use.position)
+
+    def check_bound(self, use: _Use, rules: Mapping[str, Rule]) -> None:
+        """Whether a `bound(...)` pattern could fit anything."""
+        if use.count == 0 and not use.has_rest:
+            raise self.error("bound(...) starts with an enzyme", use.position)
+        if use.first is None:
+            return  # any enzyme
+        rule = rules.get(use.first)
+        if rule is None or rule.hold is None:
+            message = f"{use.first} is not an enzyme with 'hold', so it is never bound"
+            raise self.error(message, use.position)
+        expected = len(rule.patterns)
+        if use.count - 1 > expected or (use.count - 1 < expected and not use.has_rest):
+            message = f"enzyme {use.first} holds {expected} particles, not {use.count - 1}"
+            raise self.error(message, use.position)
 
 
 def parse_program(source: str, constants: Mapping[str, int] | None = None) -> dict[str, Rule]:
@@ -448,10 +509,15 @@ def parse_particle(
     for token in parser.tokens:
         if token.text == "chance":
             raise parser.error("chance is only allowed in an enzyme", token.position)
+    rng = random.Random(0)  # unused, as `chance` is not allowed
     try:
-        return evaluate(made, {}, random.Random(0))
+        particle = evaluate(made, {}, rng)
     except Failed as problem:
         raise parser.error(str(problem), 0) from None
+    for part in particle.walk():
+        if rules is not None and part.head == BOUND and held_values(rules, part, rng) is None:
+            raise parser.error(f"no enzyme with 'hold' could make {part}", 0)
+    return particle
 
 
 def parse_pattern(

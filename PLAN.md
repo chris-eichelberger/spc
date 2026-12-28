@@ -12,8 +12,8 @@ Phases 0 to 3 are done. Every program runs and is checked against theory, and th
 been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either.
 [docs/results-since-2009.md](docs/results-since-2009.md) compares old and corrected results.
 
-**Next:** Phase 4, conservation of mass and energy. One thing to weigh first: whether the language should have
-a direct way to write an enzyme that stays bound (Phase 7), since real kinetics depends on it.
+**Next:** Phase 4, conservation of mass and energy. Its first step is done: an enzyme can now stay bound to its
+substrate. The questions about mass and energy are still open.
 
 ## 1. What the project was
 
@@ -287,9 +287,8 @@ binomial, and every prediction follows from that and the rules. Nothing is fitte
   tick. When both are scarce that is close to E·S/V, the law of mass action. When substrate is plentiful it
   is E.
 - *Michaelis-Menten.* That equation comes from enzymes being busy while bound. With a bound complex that comes
-  apart with chance r per tick, the top speed should be r·E and the constant r·V. The engine agrees within 7%, and
-  twice the enzyme gives twice the top speed. It needs helper enzymes to do the binding and releasing, so
-  the language may want a simple way to say it (Phase 7).
+  apart with chance r per tick, the top speed should be r·E and the constant r·V. This first needed helper
+  enzymes to do the binding and releasing; Phase 4 added `hold` to say it directly.
 - *NAND with a cofactor (`nand_cofactor`).* Each reaction changes the share of ones, a, by 1 - a - a² wires on
   average, so da/dt = (r/M)(1 - a - a²), for r reactions per tick among M wires. The rate rises with the
   cofactor and levels off.
@@ -307,6 +306,19 @@ space adds more ways to gain or lose particles.
 Today a rule can create or destroy anything. Of the ported programs only NAND and the
 oscillator keep their particle count constant; predation creates particles from nothing, and
 Fibonacci grows about fivefold before shrinking back.
+
+**Enzymes that stay bound (done).** Real rates do depend on this. Without it, every enzyme can work once per
+tick, and its speed is half its highest when substrate is about 0.7 per place, whatever the rule says. In real enzymes both
+differ, because each stays occupied for its own length of time. So a rule can now say `hold`, with separate chances
+to bind (b), to react (c) and to release (u) ([docs/language.md](docs/language.md#holding-on)).
+- *Michaelis-Menten follows.* With r = c + (1 - c)u, the top speed is c·E and the constant r·V/b. An enzyme that
+  blocks another raises the constant but not the top speed, as real competitive inhibitors do. In 5 cases of
+  160 runs each, the number of bound enzymes was within 0.3% of the number derived from the rules, and speeds
+  within 1.3%, about what chance allows.
+- *It helps here too.* What is held is one particle that lists its parts, `bound(convert(), substrate())`, so binding and
+  releasing lose nothing by design. Only a reaction can create or destroy.
+- *Limit.* An enzyme binds everything it needs in one tick. Real ones often bind one thing after another; for
+  now that takes a second enzyme that binds the first pair.
 
 Questions to settle, each with a small experiment:
 - **What is mass?** Candidates: one per particle; the size of its tree; or a mass declared per label. By
@@ -411,8 +423,6 @@ About the search:
 ### Phase 7: Research, pick by interest
 - Gillespie-style event timing, compared with places and fixed ticks. At most one reaction per enzyme per tick is
   what still limits speed when substrate is plentiful.
-- Enzymes that stay busy: a bound complex that takes time to release its product, as real ones do. It works
-  today with helper enzymes (Phase 3); a direct way to write it would be simpler.
 - Shape- and size-dependent diffusion, where the 2010 work stopped.
 - N-grams and tree-aware statistics, both as storage for very large, repetitive populations and as a
   source of mutation, since they produce plausible new particles.
@@ -436,6 +446,8 @@ Still open; I've assumed the first option.
 
 - **Goal:** a research platform for testing the parallelism claim. *Or* a teaching tool or demo, which
   would move visualisation up to Phase 3.
+
+**Decided 2026-12-27:** the language can say that an enzyme stays bound (`hold`), because real reaction rates depend on it.
 
 **Decided 2026-12-27:** space is one model: places that keep their contents, connected to each other. The
 well-mixed volume is the special case where everything can go anywhere. There is no separate compartment layer.

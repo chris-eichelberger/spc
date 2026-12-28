@@ -40,7 +40,7 @@ uv run spc plot runs/nand-001
 - [docs/plots.md](docs/plots.md): what the plots show
 - [docs/changes-since-2009.md](docs/changes-since-2009.md): how this differs from the Java version
 - [docs/results-since-2009.md](docs/results-since-2009.md): which of the 2009 results still stand
-- `programs/`: example programs. NAND, Fibonacci, TSP, predation, an oscillator and two reaction-rate
+- `programs/`: example programs. NAND, Fibonacci, TSP, predation, an oscillator and three reaction-rate
   experiments, all ready to run.
 
 ## Development
