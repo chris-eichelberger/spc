@@ -6,10 +6,15 @@ Lin and others (PNAS 111, E3937, 2014) found that a ring of six KaiC switches as
 shape that KaiA can act on and one that KaiB can bind. Each KaiC pushes the ring one way or the
 other, by an energy that depends on its phosphates. They chose energies that give about 24 hours.
 Here the energies come only from their measurements of binding and of KaiA's effect, so the period
-is a prediction. The rates are those of `kai_2013.py`, but for how soon KaiB leaves. Simon and
-others (Biophys. Physicobiol. 19, e190008, 2022) measured that for KaiC with almost no phosphates
-and for a mimic of both. Rings of the first kind are nearly always in KaiA's shape, and of the
-second in KaiB's, so each shape has one of the two rates.
+is a prediction. The rates are those of `kai_2013.py`, but for how soon KaiB joins and leaves.
+
+KaiB joins at the rate seen by fluorescence, in the tube, by Mukaiyama and others (Sci. Rep. 8,
+8803, 2018) and Liu and others (bioRxiv 2026.05.03.722537). It is about the same for any amount of
+KaiB. Tests that pulled KaiB out of the tube gave about half of it, as in `kai_2013.py`.
+
+Simon and others (Biophys. Physicobiol. 19, e190008, 2022) measured how soon KaiB leaves KaiC with
+almost no phosphates, and a mimic of both. Rings of the first kind are nearly always in KaiA's
+shape, and of the second in KaiB's, so each shape has one of the two rates.
 """
 
 import itertools
@@ -19,7 +24,6 @@ from concurrent.futures import ProcessPoolExecutor
 from math import comb, factorial, prod
 
 import numpy as np
-from kai_2013 import BINDING
 from kai_clock import ADDING, BOTH, HALF, KAIA, KAIC, NONE, RATES, S, Series, T, periods, swing
 from kai_rings import COUNTS, PLACE, RING, RINGS, ROOM, STEP, after
 
@@ -40,6 +44,8 @@ ERRORS = np.array([0.3, 0.17, 0.13, 0.1, 0.1, 0.13, 0.1, 0.25])
 # as much KaiB as those that mimic s, and those that mimic t, or neither, at most this much.
 SAME, AT_MOST, LOOSELY = 0.9, {T: 0.3, NONE: 0.2}, 0.1
 
+# KaiB joins a ring in KaiB's shape this often, per hour
+JOINS = 0.28
 # KaiB leaves this often, per hour, while a ring is in KaiA's shape, and in KaiB's
 LEAVES = (0.086, 0.0056)
 
@@ -136,7 +142,7 @@ def model(
     kaia: float = KAIA,
     kaic: float = KAIC,
     room: float = ROOM,
-    binding: float = BINDING,
+    binding: float = JOINS,
     leaves: tuple[float, float] | None = LEAVES,
     reaches: bool = True,
     first: tuple[float, float, float, float] = (1, 0, 0, 0),

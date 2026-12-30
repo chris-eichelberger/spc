@@ -20,7 +20,7 @@ import numpy as np
 from kai_2013 import BINDING
 from kai_clock import Series, periods, swing
 from kai_rings import ROOM, STEP
-from kai_switch import LEAVES, model, sample
+from kai_switch import JOINS, LEAVES, model, sample
 
 TUBE = 3.5  # uM of KaiC
 # From the coordinates of the drawing in the PDF: hours in a cycle, by uM of KaiA
@@ -44,7 +44,7 @@ class Rules:
     """How rings bind KaiB and KaiA. As they stand, those of `kai_switch.py`."""
 
     room: float = ROOM
-    binding: float = BINDING
+    binding: float = JOINS
     leaves: tuple[float, float] | None = LEAVES
     reaches: bool = True
     speeds: tuple[float, ...] = (1,)
@@ -53,7 +53,9 @@ class Rules:
 
 OURS = Rules()
 AS_PRINTED = Rules(binding=0.15, leaves=(0.03, 0.03))
-FIRST = Rules(leaves=None, reaches=False)  # KaiB leaves at once, when no KaiC has s
+PULLED = Rules(binding=BINDING)  # KaiB joins as slowly as in tests that pulled it out
+# KaiB joins as slowly as that, and leaves at once when no KaiC has s
+FIRST = Rules(binding=BINDING, leaves=None, reaches=False)
 
 
 def settled(
@@ -110,6 +112,7 @@ def main() -> None:
     predictions: list[tuple[str, Rules, int, list[float]]] = [
         ("Our rules, with measured numbers alone", OURS, 80, AMOUNTS),
         ("The same, but KaiA can't act on rings with KaiB", Rules(reaches=False), 40, [1, 2, 3]),
+        ("The same, but KaiB joins at half the rate", PULLED, 40, [1, 2, 3, 4]),
         ("Our first rules", FIRST, 40, [1, 2, 3]),
         ("Our rules, if a ring held 24 KaiA, not 12", Rules(room=24), 40, [1, 4, 6]),
     ]

@@ -42,8 +42,9 @@ def test_kaia_makes_kaib_leave_sooner_only_if_it_reaches_the_ring() -> None:
 def test_the_clock_runs_with_the_measured_rates() -> None:
     hours = period(PUBLISHED, 1, KAIA)
     assert hours is not None
-    assert 27 < hours < 33
-    assert period(PUBLISHED, 1, 4) is None  # a known fault: real clocks go on
+    assert 24 < hours < 30
+    assert period(PUBLISHED, 1, 4) is not None  # as real clocks do
+    assert period(PUBLISHED, 1, 6) is None  # where they fade
 
 
 def test_measurements_of_binding_alone_give_the_same_kind_of_energies() -> None:

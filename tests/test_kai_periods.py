@@ -6,6 +6,7 @@ from kai_periods import (
     AS_PRINTED,
     FIRST,
     LIN,
+    PULLED,
     RANGE,
     THEIR_HOURS,
     THEIR_TUBE,
@@ -13,6 +14,7 @@ from kai_periods import (
     Rules,
     settled,
 )
+from kai_switch import sample
 
 
 def test_measured_rates_let_the_clock_go_on_to_more_kaia_than_our_first_rules() -> None:
@@ -22,10 +24,18 @@ def test_measured_rates_let_the_clock_go_on_to_more_kaia_than_our_first_rules() 
     assert least < RANGE[3][0]  # a known fault: the waves go too deep
 
 
-def test_the_clock_still_stops_with_more_kaia_than_that() -> None:
+def test_how_soon_kaib_joins_decides_whether_the_clock_goes_on_to_4() -> None:
+    assert settled(THEIRS, 4)[0] == pytest.approx(LIN[4], abs=5)
+    assert np.isnan(settled(THEIRS, 4, PULLED)[0])
+    assert np.isnan(settled(THEIRS, 6)[0])  # real clocks fade too
+
+
+def test_the_likeliest_energies_still_stop_at_4() -> None:
     """A known fault. Real clocks go on, and so does this one if a ring could trap more KaiA."""
-    assert np.isnan(settled(THEIRS, 4)[0])
-    assert np.isfinite(settled(THEIRS, 4, Rules(room=24))[0])
+    likely = np.median(sample(300), axis=0)
+    assert np.isfinite(settled(likely, 2)[0])
+    assert np.isnan(settled(likely, 4)[0])
+    assert np.isfinite(settled(likely, 4, Rules(room=24))[0])
 
 
 @pytest.mark.parametrize(("kaia", "hours"), THEIR_HOURS.items())

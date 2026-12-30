@@ -15,11 +15,10 @@ import statistics
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
-from kai_2013 import BINDING
 from kai_clock import HALF, Series
 from kai_periods import RANGE, TUBE, Rules, row, settled
 from kai_rings import COUNTS, PLACE, RING, RINGS, ROOM, STEP
-from kai_switch import LEAVES, leaving, moves, sample
+from kai_switch import JOINS, LEAVES, leaving, moves, sample
 
 
 def speeds(spread: float, many: int = 7) -> tuple[float, ...]:
@@ -46,7 +45,7 @@ def memory(energies: Series, kaia: float, hours: float, settle: float = 200) -> 
         free = max(kaia - ROOM * TUBE / RING * rings[many:].sum(), 0)
         shapes = 1 + ready + free / HALF
         table = without + added * (free / HALF / shapes)
-        binds = np.diag(BINDING * ready / shapes)
+        binds = np.diag(JOINS * ready / shapes)
         frees = np.diag(leaving(ready, free, LEAVES, reaches=True))
         change = np.block([[table - binds, frees], [binds, table - frees]])
         rings = rings + STEP * change @ rings
