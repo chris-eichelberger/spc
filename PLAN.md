@@ -687,17 +687,23 @@ the channels settled, 512 ions were added outside. Derived from the rules, then 
 
 **Why hexagons and stacked layers (decided).** Particles in a cell spread equally in all directions, but on a grid they favour
 its axes. I grew a patch from one point, with slow movement (0.01) and 10% growth per tick, and compared its longest and shortest
-radius:
+radius ([`spikes/roundness.py`](spikes/roundness.py)):
 
-| Arrangement | Neighbours | Out of round |
-|---|---:|---:|
-| Squares | 4 | 8.2% |
-| Hexagons | 6 | 0.7% |
-| Cubes | 6 | 12.6% |
-| Layers of hexagons, close-packed | 12 | 3.7% |
-| Body-centred cubic, two movement rates | 14 | 1.3% |
+| Arrangement | Neighbours | Out of round, derived | Found |
+|---|---:|---:|---:|
+| Squares | 4 | 7.9% | 7.6% |
+| Hexagons | 6 | 0.3% | 0.3% |
+| Cubes | 6 | 11.6% | 10.6% |
+| Layers of hexagons, close-packed | 12 | 3.2% | 2.9% |
+| Body-centred cubic, two movement rates | 14 | 0.7% | 0.6% |
 
-- The last is rounder but needs two kinds of connection. In the others every neighbour is equally far away, so one chance is enough.
+- *Derived* is the shape that a patch tends to as it grows for ever, from the speed of its front in every direction
+  ([a published theorem](docs/research-notes.md#space)). *Found* is at a
+  radius of 60 places on a sheet and 18 in 3D. Cubes are the furthest from their limit, and still getting closer to it.
+- With movement three times faster, all are rounder: cubes 6.1% and layers 1.8%, derived.
+- *Remeasured 2026-12-30.* The first figures (8.2%, 0.7%, 12.6%, 3.7% and 1.3%) came from a throwaway script, which still gives them. It looked in only two or three
+  directions, and didn't allow for a patch's slow start. The order is the same, so the choice stands.
+- The body-centred one is rounder than layers, but needs two kinds of connection. In the others every neighbour is equally far away, so one chance is enough.
 - A layer is itself a sheet of hexagons, so a membrane can be a flat layer inside a cell.
 - Cells in real sheets average [close to six neighbours](https://www.frontiersin.org/articles/10.3389/fphy.2022.898160/full), and the
   cell simulator [Spatiocyte](https://arxiv.org/pdf/1605.03726) uses a close-packed arrangement with 12.

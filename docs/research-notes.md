@@ -53,6 +53,11 @@ Authors, titles and DOIs were checked against PubMed, arXiv or Crossref on 2026-
 | Chew 2019 | The same authors, "Surface reaction-diffusion kinetics on lattice at the microscopic scale", *Phys. Rev. E* 99, 042411. [doi](https://doi.org/10.1103/PhysRevE.99.042411), [arXiv:1811.07119](https://arxiv.org/abs/1811.07119) | text, in part | The same on a sheet of hexagons |
 | Miyauchi 2016 | Miyauchi, Iwamoto, Arjunan, Takahashi, "pSpatiocyte: a parallel stochastic method for particle reaction-diffusion systems". [arXiv:1605.03726](https://arxiv.org/abs/1605.03726) | text, in part | A simulator whose places have 12 close-packed neighbours |
 | Iber 2022 | Iber, Vetter, "3D organisation of cells in pseudostratified epithelia", *Front. Phys.* 10, 898160. [doi](https://doi.org/10.3389/fphy.2022.898160) | text, in part | Cells in sheets average close to six neighbours (Fig. 2B, and the text beside it) |
+| Weinberger 1982 | Weinberger, "Long-time behavior of a class of biological models", *SIAM J. Math. Anal.* 13, 353-396. [doi](https://doi.org/10.1137/0513028) | no, paywalled; through Weinberger 2002 | The first proof of the shape that a patch tends to |
+| Weinberger 2002 | Weinberger, "On spreading speeds and traveling waves for growth and migration models in a periodic habitat", *J. Math. Biol.* 45, 511-548. [doi](https://doi.org/10.1007/s00285-002-0169-3), [author's copy](https://memoriam.cse.umn.edu/hfw/Math/perfinalcorr.pdf) | text, section 2 | The speed of a front and the shape of a patch, on places and in ticks |
+| van Saarloos 2003 | van Saarloos, "Front propagation into unstable states", *Phys. Rep.* 386, 29-222. [doi](https://doi.org/10.1016/j.physrep.2003.08.001), [arXiv:cond-mat/0308540](https://arxiv.org/abs/cond-mat/0308540) | text, in part | The same speed; how slowly it is reached |
+| Hamel 2024 | Hamel, Rossi, "Spreading, flattening and logarithmic lag for reaction-diffusion equations in R^N". [arXiv:2307.03555](https://arxiv.org/abs/2307.03555) | text, section 4.1 | The slow start in 2D and 3D |
+| Fang 2025 | Fang, Li, Lou, Wang, "Fisher-KPP waves and the minimal speed on hexagonal lattice". [arXiv:2511.22932](https://arxiv.org/abs/2511.22932). A preprint | text, in part | Speeds on hexagons, to check ours against |
 | Hwang 2019 | Hwang, Karplus, "Structural basis for power stroke vs. Brownian ratchet mechanisms of motor proteins", *PNAS* 116, 19777-19785. [doi](https://doi.org/10.1073/pnas.1818589116) | text, in part | **Against** the idea that motor proteins store energy as springs; the energy of ATP |
 | Rivas-Pardo 2016 | Rivas-Pardo and others, "Work done by titin protein folding assists muscle contraction", *Cell Rep.* 14, 1339-1347. [doi](https://doi.org/10.1016/j.celrep.2016.01.025), PMC4865255 | abstract | A protein that does store energy |
 | Landauer 1961 | Landauer, "Irreversibility and heat generation in the computing process", *IBM J. Res. Dev.* 5, 183-191. [doi](https://doi.org/10.1147/rd.53.0183) | no; through Bennett 2003 | The least energy that forgetting a bit needs |
@@ -167,6 +172,15 @@ The 1913 paper assumed that binding settles much faster than the reaction, so it
 **Both arrangements have precedents.** Spatiocyte uses close-packed places with 12 neighbours (Miyauchi 2016), and Chew 2019 finds that a triangular grid, which is our hexagons, needs less correction than squares on a membrane. In one respect they differ from us: their places hold one molecule each,
 while ours hold several.
 
+**The shape of a growing patch** (`spikes/roundness.py`). Our derivation turns out to be a published theorem.
+- *Speed:* a flat front goes at the least value of ln(growth and spreading in one tick) / k, over every steepness k (Weinberger 2002, theorems 2.4 and 2.5). Ours is the same formula.
+- *Shape:* the patch tends to the points that no flat front has yet to reach, whichever way it faces (his equations 2.9 and 2.10, theorems 2.2 and 2.3). Ours is the same rule. He covers separate places and ticks directly, so nothing is borrowed from smooth space.
+- *Its conditions hold here:* more in one place never leads to less anywhere later, and growth is fastest where there is least. One gap: his proof that a patch really gets there starts from a ball of some size, while ours starts from one place. Our measurements cover that.
+- *Checked against other people's numbers:* with the equation of Fang 2025, our formula gives 4.63 along the lines of neighbours and 4.59 midway between. Their figure 2 runs from 4.5 to 4.65, with its fastest and slowest directions the same as ours. They prove the directions,
+  but only see in simulation that patches spread at those speeds.
+- *Why "found" falls short of "derived":* fronts reach full speed slowly. They fall behind by (d + 2)/(2k) ln(time) in d dimensions (Hamel 2024, for smooth space; van Saarloos 2003, equation 78, for flat fronts). Applying that to our squares and cubes, which it wasn't proved for,
+  gives 7.6% and 10.6% at our sizes with slow movement, as found. With faster movement it gives 4.1% and 5.4%, against 4.0% and 4.5%. Take it as a rough check, as it leaves out smaller terms and compares speeds over the outer half of the patch, which isn't quite what the script measures.
+
 ## Energy springs
 
 **Only some proteins are springs.** Titin, in muscle, stores energy by unfolding, and gives back up to 105 zJ as it folds (Rivas-Pardo 2016), about 25 kT. But Hwang 2019 finds no such spring in the motor proteins kinesin and myosin, and argues that
@@ -206,7 +220,7 @@ The phosphate costs an ATP, which the program already says it leaves out.
 |---|---|---|
 | Rates by volume, `hold` and `release` | Our own derivations, checked against exact calculations (`tests/exact.py`) | Nothing |
 | Constant mass, a fixed amount for each element | The user's design | Nothing |
-| Roundness of hexagons and layers | Our measurements, from scripts that weren't kept. The numbers are in PLAN.md, Phase 5 | Rerun if quoted |
+| Roundness of hexagons and layers | A published theorem (Weinberger 2002), and our measurements, which agree (`spikes/roundness.py`, `tests/test_roundness.py`) | Nothing |
 | Engines | Two, compared with exact chances (`tests/test_agreement.py`) | Nothing outside |
 
 ## Finding older work
