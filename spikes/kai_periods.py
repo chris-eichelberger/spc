@@ -20,7 +20,7 @@ import numpy as np
 from kai_2013 import BINDING
 from kai_clock import Series, periods, swing
 from kai_rings import ROOM, STEP
-from kai_switch import JOINS, LEAVES, model, sample
+from kai_switch import JOINS, LEAVES, SECOND, model, sample
 
 TUBE = 3.5  # uM of KaiC
 # From the coordinates of the drawing in the PDF: hours in a cycle, by uM of KaiA
@@ -49,13 +49,15 @@ class Rules:
     reaches: bool = True
     speeds: tuple[float, ...] = (1,)
     exchange: float = 0
+    second: float = SECOND
 
 
 OURS = Rules()
-AS_PRINTED = Rules(binding=0.15, leaves=(0.03, 0.03))
+AS_PRINTED = Rules(binding=0.15, leaves=(0.03, 0.03), second=0)
 PULLED = Rules(binding=BINDING)  # KaiB joins as slowly as in tests that pulled it out
-# KaiB joins as slowly as that, and leaves at once when no KaiC has s
-FIRST = Rules(binding=BINDING, leaves=None, reaches=False)
+AIDED = Rules(second=0)  # KaiC gains no phosphate at all without KaiA
+# As in both of those, and KaiB leaves at once when no KaiC has s
+FIRST = Rules(binding=BINDING, leaves=None, reaches=False, second=0)
 
 
 def settled(
@@ -72,6 +74,7 @@ def settled(
         reaches=rules.reaches,
         speeds=rules.speeds,
         exchange=rules.exchange,
+        second=rules.second,
         hours=400,
     )
     _, _, before, last = np.split(series, 4)
@@ -113,6 +116,7 @@ def main() -> None:
         ("Our rules, with measured numbers alone", OURS, 80, AMOUNTS),
         ("The same, but KaiA can't act on rings with KaiB", Rules(reaches=False), 40, [1, 2, 3]),
         ("The same, but KaiB joins at half the rate", PULLED, 40, [1, 2, 3, 4]),
+        ("The same, but KaiC gains nothing without KaiA", AIDED, 40, [1, 2, 3, 4]),
         ("Our first rules", FIRST, 40, [1, 2, 3]),
         ("Our rules, if a ring held 24 KaiA, not 12", Rules(room=24), 40, [1, 4, 6]),
     ]

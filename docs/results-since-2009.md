@@ -424,7 +424,7 @@ uv run python spikes/kai_2013.py
 
 ### Rings of six
 
-Also equations only. KaiC works in rings of six. Six KaiB bind a ring [at once](https://pmc.ncbi.nlm.nih.gov/articles/PMC6769508/), at a measured 0.28 an hour, and the ring then has room for 12 KaiA, so only 2 for each KaiC. The phosphate rates are still those of 2007,
+Also equations only. KaiC works in rings of six. Six KaiB bind a ring [at once](https://pmc.ncbi.nlm.nih.gov/articles/PMC6769508/), at a measured 0.28 an hour, and the ring then has room for 12 KaiA, so only 2 for each KaiC. The phosphate rates are still those of 2007, but for one step without KaiA (below),
 ADP slows only adding phosphate, and KaiA has its published effect at once, with no delay.
 
 **What is measured.** [Lin and others, 2014](https://pubmed.ncbi.nlm.nih.gov/25197081/), mixed different KaiC in the same rings. They found that a ring switches as a whole, between a shape that KaiA can act on and one that KaiB can bind. KaiC with only the last phosphate push it
@@ -445,22 +445,28 @@ So KaiB leaves a ring at the first rate for the share of time that it is in KaiA
 **How soon KaiB joins has been measured in two ways, and they disagree.** Tests that pulled KaiB out of the tube gave 0.10 to 0.18 an hour, in [2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3549141/) and 2014. Watching fluorescence in the tube gave 0.29 in [2018](https://doi.org/10.1038/s41598-018-27131-8) and 0.28 in [2026](https://doi.org/10.64898/2026.05.03.722537), in two laboratories.
 I use 0.28, because nothing is then taken out or washed. I first used 0.133, and changed it because of the binding experiments, though I had by then seen that it also gives a better period. More KaiB doesn't make it faster: KaiC must first burn ATP and change shape. Adding that step to the equations hardly changed the clock, so it is left out.
 
-**So the period is a prediction: about 26 hours.** [Real clocks](#rings-against-real-clocks) take about 24, and go on with more KaiA than most of these can. With 80 likely sets of energies:
+**KaiC gains its second phosphate slowly without KaiA.** The rates of 2007 say that KaiC gains nothing without KaiA. The [2026 preprint](https://doi.org/10.64898/2026.05.03.722537) found that KaiC with the first phosphate gains the second at 0.118 an hour. Refitted here, its points and those of the 2013 paper both fit better with that step, but they disagree on its size.
+The rate at KaiA's full effect is still that of 2007, and ADP slows the step like the others that add phosphate, which is assumed. I had seen what the step does to the clock before I checked those points. The preprint's other three rates without KaiA are at most 0.015, and are left out.
 
-| ATP in the water | KaiA, µM | Sets that run | Hours in a cycle (two thirds of those that run) | With the paper's energies |
-|---:|---:|---:|---:|---:|
-| all | 0.5 | 39% | 24 (21 to 28) | 15.8 |
-| all | 1.3 | 62% | 26 (21 to 30) | 27.3 |
-| all | 2 | 62% | 26 (21 to 31) | 28.1 |
-| all | 2.5 | 61% | 25 (21 to 33) | 28.1 |
-| all | 3 | 55% | 26 (21 to 34) | 27.9 |
-| 75% | 1.3 | 54% | 27 (23 to 32) | 27.5 |
-| 60% | 1.3 | 42% | 29 (26 to 33) | 27.9 |
-| 50% | 1.3 | 19% | 31 (28 to 37) | 28.5 |
+**So the period is a prediction: about 28 hours.** [Real clocks](#rings-against-real-clocks) take about 24. With 80 likely sets of energies:
 
-- *It allows 24 hours but doesn't insist on it,* and over a third of the likely sets don't run at all. The measurements aren't sharp enough to say more.
-- *The period barely depends on KaiA,* from 0.5 to 3 µM, but for the paper's energies at 0.5. That was the trouble with single KaiC, whose period went from 23 to 34 hours between 0.8 and 1.3.
-- *A shortage of ATP still stops most sets* at about 60% and below, where the real clock goes on at 25%. The likely sets slow down first, by about 2 hours at 75%, and the real clock doesn't.
+| ATP in the water | KaiA, µM | Sets that run | Without the new step | Hours in a cycle (two thirds of those that run) | With the paper's energies |
+|---:|---:|---:|---:|---:|---:|
+| all | 0.5 | 98% | 39% | 28 (20 to 33) | 33.6 |
+| all | 1.3 | 98% | 62% | 28 (20 to 33) | 34.3 |
+| all | 2 | 98% | 62% | 27 (19 to 33) | 32.9 |
+| all | 2.5 | 98% | 61% | 26 (18 to 33) | 31.8 |
+| all | 3 | 95% | 55% | 26 (18 to 33) | 30.8 |
+| 75% | 1.3 | 92% | 54% | 28 (19 to 33) | 33.8 |
+| 60% | 1.3 | 82% | 42% | 30 (21 to 34) | 33.4 |
+| 50% | 1.3 | 79% | 19% | 30 (22 to 35) | 33.2 |
+| 25% | 1.3 | 6% | | 33 (31 to 38) | 35.3 |
+
+- *Nearly every likely set now runs.* Without the step, over a third didn't.
+- *It allows 24 hours but doesn't insist on it.* The middle moved from 26 to 28, further from real clocks.
+- *The paper's energies now give 31 to 35 hours.* Their authors chose them to give 24 in equations without this step.
+- *The period barely depends on KaiA,* from 0.5 to 3 µM. That was the trouble with single KaiC, whose period went from 23 to 34 hours between 0.8 and 1.3.
+- *It copes better with a shortage of ATP.* Most sets run at 50%, and the middle slows by only about 2 hours. But few run at 25%, where the real clock goes on, and at the same speed.
 - *One guess remains in the leaving rule:* KaiC with only one of its two phosphates wasn't measured, so the ring's shape decides.
 - *Some points were read off graphs.*
 
@@ -470,57 +476,57 @@ I use 0.28, because nothing is then taken out or washed. I first used 0.133, and
 
 | KaiA, µM | Hours, measured | Predicted (two thirds of those that run) | Sets that run | % with a phosphate, measured | Predicted middles |
 |---:|---:|---:|---:|---:|---:|
-| 0.5 | fades | 23 (20 to 28) | 38% | | 8 to 32 |
-| 0.6 | 28.4 | 23 (20 to 29) | 54% | | 8 to 36 |
-| 1 | 23.9 | 25 (20 to 30) | 61% | 16 to 44 | 7 to 47 |
-| 1.2 | 23.1 | 25 (21 to 30) | 61% | | 8 to 51 |
-| 2 | 25.8 | 26 (21 to 31) | 64% | 29 to 62 | 11 to 61 |
-| 2.4 | 21.7 | 25 (20 to 32) | 62% | | 14 to 64 |
-| 3 | 22.5 | 25 (20 to 34) | 56% | 31 to 65 | 18 to 66 |
-| 3.6 | 23.3 | 28 (21 to 37) | 29% | | 25 to 66 |
-| 4 | 23.3 | 25 (20 to 28) | 10% | 48 to 67 | 24 to 61 |
+| 0.5 | fades | 28 (20 to 33) | 98% | | 3 to 27 |
+| 0.6 | 28.4 | 29 (20 to 33) | 98% | | 3 to 30 |
+| 1 | 23.9 | 29 (20 to 33) | 98% | 16 to 44 | 4 to 42 |
+| 1.2 | 23.1 | 28 (20 to 33) | 98% | | 5 to 46 |
+| 2 | 25.8 | 27 (19 to 33) | 98% | 29 to 62 | 8 to 56 |
+| 2.4 | 21.7 | 27 (18 to 33) | 98% | | 10 to 59 |
+| 3 | 22.5 | 26 (18 to 33) | 95% | 31 to 65 | 12 to 62 |
+| 3.6 | 23.3 | 26 (18 to 35) | 88% | | 16 to 64 |
+| 4 | 23.3 | 25 (18 to 37) | 81% | 48 to 67 | 19 to 65 |
 | 6 | fades | stops | 0% | | |
 
-- *With much KaiA, most of ours stop and the real clock doesn't.* Only 10% of the likely sets run at 4 µM. Either the energies are off or the equations still lack something.
-- *Where it runs, the period is about right.* Our middles are 23 to 28 hours, and the eight measured periods average 24.0. But the likely range is about 10 hours wide, so this is a weak test. The measured period is longest with the least KaiA, and ours isn't.
-- *Its waves go too deep.* In the test tube, more phosphate always remains at the low point.
-- *The experiment was short, which hides some of this.* It lasted 72 hours, when a fading clock could pass for a steady one. Analysed in the same way, 25 to 35% of ours show waves at 4 µM, from four starting mixes. That is still a minority.
-- *How soon KaiB joins matters.* At 0.133 an hour the same sets take about 28 hours, only 15% run at 3 µM, and none at 4.
+- *With much KaiA it now does what real clocks do.* Most sets run at 4 µM, and none at 6. Without the second phosphate's slow step, only 10% ran at 4.
+- *With little KaiA it doesn't fade.* Nearly all sets run at 0.5 µM, where the real clock fades. This fault got worse with the step: 38% ran before.
+- *The period is a little long.* Our middles are 25 to 29 hours, and the eight measured periods average 24.0, inside the likely range. But that range is 13 to 19 hours wide, so this is a weak test. Both are longest with the least KaiA.
+- *Its waves go too deep,* and with the step a little deeper. In the test tube, more phosphate always remains at the low point.
+- *How soon KaiB joins matters.* At 0.133 an hour the clock takes 1 to 2 hours longer, and only 18% of sets run at 4 µM.
 
-**The paper's own model does go on to 4 µM.** Its supplement prints the equations. Solved here, they give the periods on its graph to within 0.1 hour, and stop above 4 µM as they should. It is the same as ours but for one rule: KaiB leaves a ring at 0.03 an hour, whatever its shape.
+**The paper's own model does go on to 4 µM.** Its supplement prints the equations. Solved here, they give the periods on its graph to within 0.1 hour, and stop above 4 µM as they should. It differs from ours in two rules: KaiB leaves a ring at 0.03 an hour, whatever its shape, and KaiC gains nothing without KaiA.
 
 **Its periods are not a prediction.** Its authors raised that rate from the 0.02 measured in 2013, "to allow for oscillations to have a correct periods of around 24h", and chose the energies for a steady period. By the rates measured in 2022, 0.03 is too slow for rings without phosphates and too fast for those with both.
 It has our other fault too: it leaves 4, 5, 9 and 20% with a phosphate at 1, 2, 3 and 4 µM, where the test tube leaves 16, 29, 31 and 48%.
 
 **What the changes did.** Our first rule, with KaiB joining at 0.133 an hour, was that KaiB leaves at once when no KaiC in the ring has the last phosphate, and that KaiA can't act on a ring with KaiB. That is over 100 times too fast.
 - *With the measured rates of leaving, and KaiA's reach,* the clock ran with up to 3 µM of KaiA, not 2.4. The period and the depth hardly changed.
-- *KaiA's reach still helps.* If it is kept off, 20% of sets run at 3 µM, not 56%. The 2014 authors rejected keeping KaiA off for another reason: KaiC with and without KaiB would then differ in their phosphates more than was seen.
-- *If a ring trapped 24 KaiA, not 12,* 72% of sets would run at 4 µM. But 12 was measured, and 68% would then run at 6, where the real clock fades.
+- *KaiA's reach still helps a little.* If it is kept off, 78% of sets run at 3 µM, not 92%. The 2014 authors rejected keeping KaiA off for another reason: KaiC with and without KaiB would then differ in their phosphates more than was seen.
+- *If a ring trapped 24 KaiA, not 12,* 98% of sets would run at 6 µM, where the real clock fades. And 12 was measured.
 
-**Rings out of step don't explain the depth.** If some rings were high while others were low, the average would never go very low. But the equations follow every kind of ring, so they already count rings that chance puts out of step. They also show why that matters little: rings share KaiA, and after one cycle a ring keeps only about 8% of its lead or lag.
+**Rings out of step don't explain the depth.** If some rings were high while others were low, the average would never go very low. But the equations follow every kind of ring, so they already count rings that chance puts out of step. They also show why that matters little: rings share KaiA, and after one cycle a ring keeps only about 7% of its lead or lag.
 So I tried what the equations leave out. How much of each real KaiC has isn't known, so these are trials. Each entry is the least and most % with a phosphate, then the sets that run:
 
 | | 1 µM KaiA | 2 µM | 3 µM |
 |---|---:|---:|---:|
 | **Measured** | **16 to 44** | **29 to 62** | **31 to 65** |
-| As it stands | 7 to 47 (57%) | 11 to 60 (62%) | 17 to 66 (55%) |
-| Rings differ in speed for good, by 20% | 9 to 44 (55%) | 12 to 59 (55%) | 19 to 65 (52%) |
-| By 30% | 11 to 42 (48%) | 15 to 57 (52%) | 23 to 63 (50%) |
-| By 50% | 11 to 41 (22%) | 21 to 54 (38%) | 30 to 61 (10%) |
-| Rings exchange KaiC, 0.2 times an hour | 5 to 48 (62%) | 8 to 60 (65%) | 13 to 66 (60%) |
-| 10% of KaiC is stuck with a phosphate | 17 to 53 (55%) | 21 to 65 (55%) | 31 to 69 (52%) |
-| 20% is stuck with a phosphate | 27 to 60 (52%) | 31 to 69 (55%) | 39 to 69 (12%) |
-| 10% is stuck with, and 30% without | 17 to 42 (45%) | 23 to 49 (12%) | stops |
+| As it stands | 4 to 40 (98%) | 8 to 56 (98%) | 12 to 61 (92%) |
+| Rings differ in speed for good, by 20% | 5 to 38 (98%) | 9 to 53 (98%) | 14 to 60 (92%) |
+| By 30% | 5 to 35 (98%) | 10 to 50 (98%) | 15 to 58 (88%) |
+| By 50% | 8 to 29 (90%) | 12 to 43 (88%) | 18 to 52 (78%) |
+| Rings exchange KaiC, 0.2 times an hour | 3 to 41 (98%) | 6 to 56 (98%) | 11 to 63 (98%) |
+| 10% of KaiC is stuck with a phosphate | 14 to 47 (98%) | 18 to 61 (98%) | 23 to 66 (88%) |
+| 20% is stuck with a phosphate | 24 to 54 (98%) | 28 to 66 (95%) | 33 to 70 (78%) |
+| 10% is stuck with, and 30% without | 14 to 38 (98%) | 18 to 45 (78%) | 23 to 41 (2%) |
 
-- *Lasting differences help a little.* Even 50% isn't enough at 1 and 2 µM, and few sets then run. Real rings also [exchange KaiC](https://doi.org/10.1038/nsmb1312), which would even out such differences.
+- *Lasting differences help a little.* Even 50% isn't enough, and the high points are then too low. Real rings also [exchange KaiC](https://doi.org/10.1038/nsmb1312), which would even out such differences.
 - *Exchange makes the waves deeper,* because it keeps rings alike.
-- *Stuck KaiC comes close.* If 10% always keeps a phosphate, the low points are 17, 21 and 31%, against 16, 29 and 31, though the high points are then 3 to 9 too high. With KaiB joining at 0.133 this didn't work, because the clock stopped at 3 µM. Whether real samples have that much stuck KaiC isn't known, so this is a lead and not an answer.
+- *Stuck KaiC would help,* but it would take between 10 and 20%, with high points too high. But real KaiC has too little of it. Left without KaiA, only about 3% kept a phosphate after 18 hours in the 2013 paper, and that paper's clock still goes down only to 33%. In the 2026 preprint 9% was left after 48 hours, and its clock goes down to about 33 to 35%. So stuck KaiC can be a small part of the answer at most.
 
 ```bash
 uv run python spikes/kai_depth.py
 ```
 
-**What is still missing** would have to make the waves shallower and let more sets run with much KaiA.
+**What is still missing** would have to make the waves shallower, and stop the clock when there is little KaiA.
 
 ```bash
 uv run python spikes/kai_periods.py

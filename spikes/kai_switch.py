@@ -6,7 +6,8 @@ Lin and others (PNAS 111, E3937, 2014) found that a ring of six KaiC switches as
 shape that KaiA can act on and one that KaiB can bind. Each KaiC pushes the ring one way or the
 other, by an energy that depends on its phosphates. They chose energies that give about 24 hours.
 Here the energies come only from their measurements of binding and of KaiA's effect, so the period
-is a prediction. The rates are those of `kai_2013.py`, but for how soon KaiB joins and leaves.
+is a prediction. The rates are those of `kai_2013.py`, but for how soon KaiB joins and leaves, and
+one step without KaiA.
 
 KaiB joins at the rate seen by fluorescence, in the tube, by Mukaiyama and others (Sci. Rep. 8,
 8803, 2018) and Liu and others (bioRxiv 2026.05.03.722537). It is about the same for any amount of
@@ -15,6 +16,9 @@ KaiB. Tests that pulled KaiB out of the tube gave about half of it, as in `kai_2
 Simon and others (Biophys. Physicobiol. 19, e190008, 2022) measured how soon KaiB leaves KaiC with
 almost no phosphates, and a mimic of both. Rings of the first kind are nearly always in KaiA's
 shape, and of the second in KaiB's, so each shape has one of the two rates.
+
+KaiC with t also gains s slowly without KaiA, at the rate that Liu and others fitted (Table S1). The
+rates of 2007 left this out. The points of `kai_2013.py`'s paper also fit better with it (Fig. S2C).
 """
 
 import itertools
@@ -48,6 +52,8 @@ SAME, AT_MOST, LOOSELY = 0.9, {T: 0.3, NONE: 0.2}, 0.1
 JOINS = 0.28
 # KaiB leaves this often, per hour, while a ring is in KaiA's shape, and in KaiB's
 LEAVES = (0.086, 0.0056)
+# KaiC with t gains s this often, per hour, without KaiA. The rate at KaiA's full effect stays.
+SECOND = 0.118
 
 PUBLISHED = np.array([1.0, 3.0, -1.0, -4.0])  # for neither, t, both, s; the middles in Fig. 5A
 
@@ -109,15 +115,16 @@ def leaving(
     return rate
 
 
-def moves(atp: float = 1) -> tuple[Series, Series]:
+def moves(atp: float = 1, second: float = SECOND) -> tuple[Series, Series]:
     """How often each ring becomes each other: without KaiA, and what KaiA adds at full effect."""
     many = len(RINGS)
     without, added = np.zeros((many, many)), np.zeros((many, many))
-    for ring, ((start, end), (basal, effect)) in itertools.product(RINGS, RATES.items()):
+    rates = RATES | {(T, BOTH): (second, sum(RATES[T, BOTH]) - second)}
+    for ring, ((start, end), (basal, effect)) in itertools.product(RINGS, rates.items()):
         if ring[start]:
             here, there = PLACE[ring], PLACE[after(ring, start, end)]
             weakened = atp if (start, end) in ADDING else 1
-            for table, rate in ((without, basal), (added, effect * weakened)):
+            for table, rate in ((without, basal * weakened), (added, effect * weakened)):
                 table[there, here] += ring[start] * rate
                 table[here, here] -= ring[start] * rate
     return without, added
@@ -148,6 +155,7 @@ def model(
     first: tuple[float, float, float, float] = (1, 0, 0, 0),
     speeds: Sequence[float] = (1,),
     exchange: float = 0,
+    second: float = SECOND,
     hours: float = 600,
 ) -> Series:
     """The share of KaiC with a phosphate, at each step.
@@ -156,11 +164,12 @@ def model(
     soon as no KaiC in the ring has s, which was our first rule. KaiA acts on rings that hold KaiB
     only if it `reaches` them. At first, KaiC with each mix of phosphates are as common as `first`
     says, and none hold KaiB. Rings may differ for good: equal shares of them do everything at each
-    of the `speeds`. Rings may also `exchange` KaiC, this many times an hour for each KaiC.
+    of the `speeds`. Rings may also `exchange` KaiC, this many times an hour for each KaiC. KaiC
+    with t gains s this often without KaiA: `second`.
     """
     many = len(RINGS)
     ready = np.exp(-(COUNTS @ energies))[:, None]  # a column for each speed
-    without, added = moves(atp)
+    without, added = moves(atp, second)
     swaps = swapping() if exchange else None
 
     def change(rings: Series) -> Series:
@@ -195,9 +204,10 @@ def period(
     kaia: float,
     leaves: tuple[float, float] | None = LEAVES,
     reaches: bool = True,
+    second: float = SECOND,
 ) -> float | None:
     """Hours in a cycle, or None if it stops."""
-    series = model(energies, atp=atp, kaia=kaia, leaves=leaves, reaches=reaches)
+    series = model(energies, atp=atp, kaia=kaia, leaves=leaves, reaches=reaches, second=second)
     before, last = (swing(part) for part in np.split(series, 4)[2:])
     cycles = periods(np.split(series, 2)[1], STEP)
     return statistics.mean(cycles) if last > 0.9 * before and last > 0.02 and cycles else None
@@ -210,7 +220,7 @@ def main() -> None:
         print(f"  {name:<8} {middle:5.1f} kT  ({low:.1f} to {high:.1f})")
     cases = [
         *((1, n, LEAVES, True) for n in (0.5, 1, KAIA, 2, 2.5, 3)),
-        *((n, KAIA, LEAVES, True) for n in (0.9, 0.75, 0.6, 0.5)),
+        *((n, KAIA, LEAVES, True) for n in (0.9, 0.75, 0.6, 0.5, 0.25)),
         (1, KAIA, LEAVES, False),
         (1, KAIA, None, False),
     ]
