@@ -23,7 +23,8 @@ cells, and NAND against NOR, behave as derived. TSP still finds its answer with 
 times as long. There is [guidance](docs/configuration.md#how-big-a-place-should-be) on how big a place should be.
 
 **Next:** Phase 6, scale, is under way. The engine has been profiled, and a trial ran regions in parallel nearly 10 times as fast on 12 cores.
-There is now a fast engine, 2 to 90 times as fast, which agrees with the readable one and with exact chances. Running regions in parallel comes next. The phase also takes up Phase 5's open question about storage.
+There is now a fast engine, 2 to 90 times as fast, which agrees with the readable one and with exact chances. Split over 12 cores
+it gains another 3 to 8 times, so running regions in parallel can wait until a single run is too slow. The phase also takes up Phase 5's open question about storage.
 
 ## 1. What the project was
 
@@ -724,7 +725,7 @@ Profiled first (2026-12-28), which changed the order. Steps, most useful first:
 1. *Skip work that can't matter, and look up what has been worked out before (done).* This is the fast engine below. The interpreter stays, as the
    reference it must agree with.
 2. *Turn rules into Python code* when a program is loaded. Now of little use, as each result is worked out only once.
-3. *Run regions of places in parallel,* in processes. The number of regions belongs in the configuration, with a seed for each, so that results don't
+3. *Run regions of places in parallel,* in processes ([measured](#regions-on-the-fast-engine), not built in). The number of regions belongs in the configuration, with a seed for each, so that results don't
    depend on how many cores there are. Compare free-threaded Python 3.14 too, which needs a separate Python to be installed.
 
 Dropped, as they would gain little: *an index of which species bind which site,* because places already group particles by label, and searching is a small
@@ -789,8 +790,33 @@ strip sends its neighbours only the particles that cross, and nothing else is sh
 - With 12 times the sheet on 12 cores, a tick took 1.2 times as long. Past 12, strips share cores, so little more is gained.
 - *The chemistry is the same.* In 10 runs each, 7,787 cerium had burst after 60 ticks with 12 strips, and 7,624 in one process (standard errors
   160 and 146).
-- *It holds for programs in space.* When everything is well mixed, any particle may go anywhere, so every process would have to talk to every other.
+- In a well-mixed volume every process must talk to every other. That turned out to matter less than expected, as the next section shows.
 - `spc sweep` already uses every core, one run on each. Strips help a single large run, not a sweep.
+
+#### Regions on the fast engine
+
+Measured 2026-12-30 with [`spikes/regions.py`](spikes/regions.py), on the same 12 cores. Particles that cross go through shared memory. The volume is cut into
+regions, or grows with them. Speedup is in work per second, against the unsplit engine:
+
+| Program | Particles | ms per tick, unsplit | 4 regions | 12 regions |
+|---|---:|---:|---:|---:|
+| `bz_waves` | 114,500 | 7.7 | 2.2 | 3.3 |
+| | 916,000 | 59 | 2.2 | 3.5 |
+| | 114,500 per region | 7.9 | 2.4 | 3.2 |
+| `nand` | 48,000 | 101 | 3.4 | 6.2 |
+| | 12,000 per region | 24 | 3.5 | 7.9 |
+| `tsp` | 65,600 | 68 | 2.7 | 4.1 |
+
+- *Well-mixed programs gain most,* although 92% of their particles change region in every tick. Handing over a particle is cheap beside an enzyme's turn, and
+  `nand` and `tsp` spend most of their time on turns.
+- *In `bz_waves` the limit is memory, not separability.* Regions wait only 10 to 15% of the time on large sheets, and about 1% of particles cross. But 12 separate
+  copies that share nothing also slow each other down, 2.2 to 2.7 times, so 12 cores can do at most about 5 times the work. With `nand`, 12 copies slow
+  by about 10%. Its arrays are small enough for the cores' own caches, so this points to memory. Smaller numbers in the arrays might help, untested.
+- *Small runs have little to split.* Each region costs about 1 ms per tick however few particles it has.
+- *The results are the same.* `nand`, `tsp`, `nand_nor` and `fibonacci`, in 30 runs each, agree within chance whole and in 4 regions. `bz_waves` seemed to differ by 2.3 standard errors,
+  but not in 100 new runs each: 21,665 burst cerium whole and 21,795 split, with a standard error of about 280 each.
+- *Not built in,* as sweeps already use every core and a single run is seldom slow now. It would still need membranes, light, limits on the whole population,
+  and observers.
 
 Also add the two larger-scale storage versions: shared subtrees, then the capped random sample.
 **Done when** there is a measured scaling curve: work per second against places and cores. That is
