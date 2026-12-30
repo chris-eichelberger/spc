@@ -393,7 +393,7 @@ The measured totals are from [Terauchi and others, 2007](https://doi.org/10.1073
 | Engine (standard error 0.002 to 0.008) | 0.61 | 0.63 | 0.56 | 0.45 | 0.41 | 0.38 | 0.28 |
 | Equations | 0.61 | 0.63 | 0.55 | 0.42 | 0.41 | 0.38 | 0.27 |
 
-**Also left out:** rings of six KaiC. Here each acts on any neighbour in its place, and they don't stay together. And I haven't compared which amounts work in a test tube, as I couldn't read the papers that measured it.
+**Also left out:** rings of six KaiC. Here each acts on any neighbour in its place, and they don't stay together. Nor has this program been compared with the amounts that work in a test tube, though [the equations for rings](#rings-against-real-clocks) have.
 
 ### What the 2013 model adds
 
@@ -439,25 +439,69 @@ towards KaiB, and those with only the first push it towards KaiA. The push is an
 
 They chose theirs so that the clock takes about 24 hours over a wide range of KaiA. That the two agree this well supports the mechanism.
 
-**So the period is a prediction: about 28 hours.** With 120 likely sets of energies:
+**How soon KaiB leaves is measured too.** [Simon and others, 2022](https://doi.org/10.2142/biophysico.bppb-v19.0008), found 0.086 an hour for KaiC with almost no phosphates, and 0.0056 for a mimic of both. By the energies above, rings of the first kind are nearly always in KaiA's shape, and of the second in KaiB's.
+So KaiB leaves a ring at the first rate for the share of time that it is in KaiA's shape, and at the second for the rest. Nothing is fitted. KaiA can act on rings that hold KaiB.
+
+**So the period is a prediction: about 28 hours.** [Real clocks](#rings-against-real-clocks) take about 24, and go on with more KaiA than this one can. With 80 likely sets of energies:
 
 | ATP in the water | KaiA, µM | Sets that run | Hours in a cycle (two thirds of those that run) | With the paper's energies |
 |---:|---:|---:|---:|---:|
-| all | 0.5 | 55% | 27 (23 to 31) | 23.9 |
-| all | 1.3 | 64% | 28 (24 to 34) | 27.1 |
-| all | 2 | 48% | 29 (25 to 36) | 27.7 |
-| all | 2.5 | 4% | 29 (25 to 33) | 28.5 |
-| 75% | 1.3 | 47% | 31 (26 to 36) | 27.5 |
-| 60% | 1.3 | 8% | 34 (28 to 38) | 28.2 |
-| 50% | 1.3 | 2% | 28 | stops |
+| all | 0.5 | 52% | 27 (25 to 30) | 26.3 |
+| all | 1.3 | 61% | 28 (23 to 33) | 30.0 |
+| all | 2 | 55% | 28 (24 to 35) | 30.1 |
+| all | 2.5 | 31% | 30 (24 to 38) | 30.0 |
+| all | 3 | 9% | 28 (23 to 30) | 30.1 |
+| 75% | 1.3 | 46% | 31 (27 to 36) | 30.2 |
+| 60% | 1.3 | 18% | 34 (29 to 40) | 30.6 |
+| 50% | 1.3 | 4% | 35 (31 to 39) | 31.4 |
 
-- *It allows 24 hours but doesn't insist on it,* and a third of the likely sets don't run at all. The measurements aren't sharp enough to say more.
-- *The period barely depends on KaiA,* from 0.5 to 2 µM. That was the trouble with single KaiC, whose period went from 23 to 34 hours between 0.8 and 1.3.
-- *A shortage of ATP still stops it* below about 60%, where the real clock goes on at 25%. The period does stay steady until then.
-- *One rule is an assumption:* that a ring lets KaiB go when none of its KaiC has the last phosphate, as the 2013 model assumes for single KaiC. If rings let go slowly instead (0.1 an hour, when in KaiA's shape), it makes little difference. If quickly (1 an hour), the clock stops.
-- *Some points were read off graphs,* and I haven't seen the paper's supplement, with its exact equations.
+- *It allows 24 hours but doesn't insist on it,* and over a third of the likely sets don't run at all. The measurements aren't sharp enough to say more.
+- *The period barely depends on KaiA,* from 0.5 to 3 µM. That was the trouble with single KaiC, whose period went from 23 to 34 hours between 0.8 and 1.3.
+- *A shortage of ATP still stops most sets* below about 60%, where the real clock goes on at 25%. The likely sets slow down first, by about 3 hours at 75%, and the real clock doesn't.
+- *One guess remains in the leaving rule:* KaiC with only one of its two phosphates wasn't measured, so the ring's shape decides.
+- *Some points were read off graphs.*
 
-**An earlier try was wrong.** Before reading the 2014 paper I tried simple rules, such as "a ring binds KaiB once two of its KaiC have the last phosphate". Some gave 24 to 27 hours, but only if KaiC with the first phosphate didn't count against KaiB. The measurements say that they do.
+### Rings against real clocks
+
+**The rings fail this test.** The 2014 paper also ran the clock in test tubes with different amounts of KaiA, and its Fig. 4E adds periods from Nakajima and others (2010). None of that went into our prediction. With 80 likely sets of energies and 3.5 µM of KaiC, as they used:
+
+| KaiA, µM | Hours, measured | Predicted (two thirds of those that run) | Sets that run | % with a phosphate, measured | Predicted middles |
+|---:|---:|---:|---:|---:|---:|
+| 0.5 | fades | 27 (24 to 30) | 52% | | 7 to 39 |
+| 0.6 | 28.4 | 27 (24 to 31) | 55% | | 7 to 44 |
+| 1 | 23.9 | 28 (24 to 33) | 61% | 16 to 44 | 8 to 54 |
+| 1.2 | 23.1 | 28 (23 to 33) | 62% | | 10 to 57 |
+| 2 | 25.8 | 28 (24 to 35) | 55% | 29 to 62 | 15 to 64 |
+| 2.4 | 21.7 | 28 (24 to 37) | 50% | | 19 to 65 |
+| 3 | 22.5 | 26 (23 to 30) | 12% | 31 to 65 | 21 to 58 |
+| 3.6 | 23.3 | 28 | 1 set | | 15 to 58 |
+| 4 | 23.3 | stops | 0% | 48 to 67 | |
+| 6 | fades | stops | 0% | | |
+
+- *With much KaiA, ours stops and the real clock doesn't.* Either the energies are off or the equations still lack something. Of 900 sets of energies chosen at random, 5 run at 4 µM, but none of them fits the binding measurements (chi squared of 23 or more, where the best is 4).
+- *Where it runs, it is about 4 hours slow.* The eight measured periods average 24.0 hours. Most are at or past the fast end of our range.
+- *Its waves go too deep.* In the test tube, more phosphate always remains at the low point.
+- *It isn't because the experiment was short.* It lasted 72 hours, when a fading clock could pass for a steady one. Analysed in the same way, only 12% of ours show waves at 3.6 µM, and at most 8% at 4, from any of four starting mixes.
+
+**The paper's own model does go on to 4 µM.** Its supplement prints the equations. Solved here, they give the periods on its graph to within 0.1 hour, and stop above 4 µM as they should. It is the same as ours but for one rule: KaiB leaves a ring at 0.03 an hour, whatever its shape.
+
+**Its periods are not a prediction.** Its authors raised that rate from the 0.02 measured in 2013, "to allow for oscillations to have a correct periods of around 24h", and chose the energies for a steady period. By the rates measured in 2022, 0.03 is too slow for rings without phosphates and too fast for those with both.
+It has our other fault too: it leaves 4, 5, 9 and 20% with a phosphate at 1, 2, 3 and 4 µM, where the test tube leaves 16, 29, 31 and 48%.
+
+**What the changes did.** Our first rule was that KaiB leaves at once when no KaiC in the ring has the last phosphate, and that KaiA can't act on a ring with KaiB. That is over 100 times too fast.
+- *With the measured rates and KaiA's reach,* the clock runs with up to 3 µM of KaiA, not 2.4. The period and the depth hardly changed.
+- *Both changes are needed.* With the measured rates, but KaiA kept off, no set runs at 3 µM. The 2014 authors rejected keeping KaiA off for another reason: KaiC with and without KaiB would then differ in their phosphates more than was seen.
+- *If a ring trapped 24 KaiA, not 12,* 70% of sets would run at 4 µM. But 12 was measured, and 40% would then run at 6, where the real clock fades.
+
+**What is still missing** would have to make the clock faster and its waves shallower.
+
+```bash
+uv run python spikes/kai_periods.py
+```
+
+### An earlier try at rings
+
+**It was wrong.** Before reading the 2014 paper I tried simple rules, such as "a ring binds KaiB once two of its KaiC have the last phosphate". Some gave 24 to 27 hours, but only if KaiC with the first phosphate didn't count against KaiB. The measurements say that they do.
 With whole-number rules, that always stopped the clock. A gradual switch doesn't. `spikes/kai_rings.py` still has those rules.
 
 ```bash

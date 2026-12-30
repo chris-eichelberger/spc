@@ -6,8 +6,10 @@ Lin and others (PNAS 111, E3937, 2014) found that a ring of six KaiC switches as
 shape that KaiA can act on and one that KaiB can bind. Each KaiC pushes the ring one way or the
 other, by an energy that depends on its phosphates. They chose energies that give about 24 hours.
 Here the energies come only from their measurements of binding and of KaiA's effect, so the period
-is a prediction. The rates are those of `kai_2013.py`. As there, KaiB leaves once the phosphate that
-it needs is gone: here, when no KaiC in the ring has s.
+is a prediction. The rates are those of `kai_2013.py`, but for how soon KaiB leaves. Simon and
+others (Biophys. Physicobiol. 19, e190008, 2022) measured that for KaiC with almost no phosphates
+and for a mimic of both. Rings of the first kind are nearly always in KaiA's shape, and of the
+second in KaiB's, so each shape has one of the two rates.
 """
 
 import itertools
@@ -36,6 +38,9 @@ ERRORS = np.array([0.3, 0.17, 0.13, 0.1, 0.1, 0.13, 0.1, 0.25])
 # How often rings of one kind should be in KaiB's shape (Fig. 1A): those that mimic both sites bind
 # as much KaiB as those that mimic s, and those that mimic t, or neither, at most this much.
 SAME, AT_MOST, LOOSELY = 0.9, {T: 0.3, NONE: 0.2}, 0.1
+
+# KaiB leaves this often, per hour, while a ring is in KaiA's shape, and in KaiB's
+LEAVES = (0.086, 0.0056)
 
 PUBLISHED = np.array([1.0, 3.0, -1.0, -4.0])  # for neither, t, both, s; the middles in Fig. 5A
 
@@ -86,18 +91,36 @@ def sample(many: int, seed: int = 1) -> Series:
     return tried[rng.choice(len(tried), many, p=chance / chance.sum())]
 
 
+def leaving(
+    ready: Series, free: float, leaves: tuple[float, float] | None, reaches: bool
+) -> Series:
+    """How often each ring that holds KaiB loses it, per hour, with this much `free` KaiA."""
+    if leaves is None:
+        return np.where(COUNTS[:, BOTH] + COUNTS[:, S] == 0, 10.0, 0)  # soon enough
+    suits_b = ready / (1 + ready + reaches * free / HALF)
+    rate: Series = leaves[0] * (1 - suits_b) + leaves[1] * suits_b
+    return rate
+
+
 def model(
     energies: Series,
     *,
     atp: float = 1,
     kaia: float = KAIA,
-    frees: float | None = None,
+    kaic: float = KAIC,
+    room: float = ROOM,
+    binding: float = BINDING,
+    leaves: tuple[float, float] | None = LEAVES,
+    reaches: bool = True,
+    first: tuple[float, float, float, float] = (1, 0, 0, 0),
     hours: float = 600,
 ) -> Series:
     """The share of KaiC with a phosphate, at each step.
 
-    A ring frees KaiB when no KaiC has s. Or, with a rate `frees`, for the share of time that it
-    would be in KaiA's shape.
+    KaiB `leaves` a ring at one rate in KaiA's shape and another in KaiB's. With None it leaves as
+    soon as no KaiC in the ring has s, which was our first rule. KaiA acts on rings that hold KaiB
+    only if it `reaches` them. At first, KaiC with each mix of phosphates are as common as `first`
+    says, and none hold KaiB.
     """
     many = len(RINGS)
     ready = np.exp(-(COUNTS @ energies))
@@ -109,25 +132,22 @@ def model(
             for table, rate in ((without, basal), (added, effect * weakened)):
                 table[there, here] += ring[start] * rate
                 table[here, here] -= ring[start] * rate
-    if frees is None:
-        freeing = np.where(COUNTS[:, BOTH] + COUNTS[:, S] == 0, 10.0, 0)  # an hour; soon enough
-    else:
-        freeing = frees / (1 + ready)
 
     def change(rings: Series) -> Series:
         alone, held = rings
-        free = max(kaia - ROOM * KAIC / RING * held.sum(), 0)
+        free = max(kaia - room * kaic / RING * held.sum(), 0)
         shapes = 1 + ready + free / HALF
-        moved = BINDING * ready / shapes * alone - freeing * held
+        active = free / HALF / shapes
+        moved = binding * ready / shapes * alone - leaving(ready, free, leaves, reaches) * held
         return np.array(
             [
-                without @ alone + added @ (free / HALF / shapes * alone) - moved,
-                without @ held + moved,
+                without @ alone + added @ (active * alone) - moved,
+                without @ held + reaches * (added @ (active * held)) + moved,
             ]
         )
 
     rings = np.zeros((2, many))
-    rings[0, PLACE[RING, 0, 0, 0]] = 1
+    rings[0] = mixture(first)
     found = []
     for _ in range(round(hours / STEP)):
         rings = rings + STEP * change(rings + STEP / 2 * change(rings))
@@ -135,35 +155,44 @@ def model(
     return np.array(found)
 
 
-def period(energies: Series, atp: float, kaia: float, frees: float | None) -> float | None:
+def period(
+    energies: Series,
+    atp: float,
+    kaia: float,
+    leaves: tuple[float, float] | None = LEAVES,
+    reaches: bool = True,
+) -> float | None:
     """Hours in a cycle, or None if it stops."""
-    series = model(energies, atp=atp, kaia=kaia, frees=frees)
+    series = model(energies, atp=atp, kaia=kaia, leaves=leaves, reaches=reaches)
     before, last = (swing(part) for part in np.split(series, 4)[2:])
     cycles = periods(np.split(series, 2)[1], STEP)
     return statistics.mean(cycles) if last > 0.9 * before and last > 0.02 and cycles else None
 
 
 def main() -> None:
-    sets = sample(120)
+    sets = sample(80)
     for name, state in (("neither", NONE), ("t only", T), ("both", BOTH), ("s only", S)):
         low, middle, high = np.percentile(sets[:, state], [16, 50, 84])
         print(f"  {name:<8} {middle:5.1f} kT  ({low:.1f} to {high:.1f})")
-    cases: list[tuple[float, float, float | None]] = [
-        *((1, n, None) for n in (0.5, 1, KAIA, 1.6, 2, 2.5, 3)),
-        *((n, KAIA, None) for n in (0.9, 0.75, 0.6, 0.5)),
-        *((1, KAIA, n) for n in (0.1, 1)),
+    cases = [
+        *((1, n, LEAVES, True) for n in (0.5, 1, KAIA, 2, 2.5, 3)),
+        *((n, KAIA, LEAVES, True) for n in (0.9, 0.75, 0.6, 0.5)),
+        (1, KAIA, LEAVES, False),
+        (1, KAIA, None, False),
     ]
-    print("ATP   KaiA  KaiB leaves   sets that run   hours: middle (and two thirds)   published")
+    print("ATP   KaiA  sets that run   hours: middle (and two thirds)   published energies")
     with ProcessPoolExecutor(20) as pool:
         jobs = [[pool.submit(period, one, *case) for one in (PUBLISHED, *sets)] for case in cases]
-        for (atp, kaia, frees), row in zip(cases, jobs, strict=True):
+        for (atp, kaia, leaves, reaches), row in zip(cases, jobs, strict=True):
             first, *others = (one.result() for one in row)
             hours = [n for n in others if n is not None]
             low, middle, high = np.percentile(hours, [16, 50, 84]) if hours else [np.nan] * 3
+            note = "" if reaches else "   KaiA kept off rings with KaiB"
+            note += "" if leaves else ", which leaves as soon as none has s"
             print(
-                f"{atp:<6}{kaia:<6}{'without s' if frees is None else frees:<14}"
-                f"{len(hours) / len(others):>8.0%}{middle:>17.1f} ({low:.1f} to {high:.1f})"
-                f"{'stops' if first is None else f'{first:.1f}':>14}",
+                f"{atp:<6}{kaia:<6}{len(hours) / len(others):>8.0%}"
+                f"{middle:>17.1f} ({low:.1f} to {high:.1f})"
+                f"{'stops' if first is None else f'{first:.1f}':>14}{note}",
                 flush=True,
             )
 

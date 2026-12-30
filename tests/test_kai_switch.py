@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 from kai_clock import BOTH, HALF, KAIA, NONE, RATES, S, T
-from kai_rings import STEP
-from kai_switch import PUBLISHED, misfit, model, period, sample
+from kai_rings import COUNTS, PLACE, RING, STEP
+from kai_switch import LEAVES, PUBLISHED, leaving, misfit, model, period, sample
 
 
 def test_rings_that_never_suit_kaib_follow_the_equations_for_single_kaic() -> None:
@@ -20,12 +20,30 @@ def test_rings_that_never_suit_kaib_follow_the_equations_for_single_kaic() -> No
         assert share == pytest.approx(1 - alone[NONE], abs=1e-9)
 
 
-def test_the_published_energies_give_the_published_range() -> None:
-    for kaia in (0.5, KAIA, 2.5):
-        hours = period(PUBLISHED, 1, kaia, None)
-        assert hours is not None
-        assert 22 < hours < 29  # what they were chosen to give
-    assert period(PUBLISHED, 1, 3.5, None) is None
+def test_kaib_leaves_at_the_two_rates_that_were_measured() -> None:
+    likely = np.median(sample(300), axis=0)
+    ready = np.exp(-(COUNTS @ likely))
+    rates = leaving(ready, 0, LEAVES, reaches=True)
+    bare, full = PLACE[RING, 0, 0, 0], PLACE[0, 0, RING, 0]
+    # Simon 2022, Fig. 4, with its errors
+    assert rates[bare] == pytest.approx(0.086, abs=0.014)
+    assert rates[full] == pytest.approx(0.0056, abs=0.0003)
+    assert (rates <= LEAVES[0]).all()
+    assert (rates >= LEAVES[1]).all()
+
+
+def test_kaia_makes_kaib_leave_sooner_only_if_it_reaches_the_ring() -> None:
+    even = np.ones(len(COUNTS))  # rings that spend as long in each shape
+    alone, helped = (leaving(even, free, LEAVES, reaches=True) for free in (0.0, 4.0))
+    assert (helped > alone).all()
+    assert leaving(even, 4, LEAVES, reaches=False) == pytest.approx(alone)
+
+
+def test_the_clock_runs_with_the_measured_rates() -> None:
+    hours = period(PUBLISHED, 1, KAIA)
+    assert hours is not None
+    assert 27 < hours < 33
+    assert period(PUBLISHED, 1, 4) is None  # a known fault: real clocks go on
 
 
 def test_measurements_of_binding_alone_give_the_same_kind_of_energies() -> None:

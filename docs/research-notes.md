@@ -22,17 +22,21 @@ Authors, titles and DOIs were checked against PubMed, arXiv or Crossref on 2026-
 | Rust 2007 | Rust, Markson, Lane, Fisher, O'Shea, "Ordered phosphorylation governs oscillation of a three-protein circadian clock", *Science* 318, 809-812. [doi](https://doi.org/10.1126/science.1148596), PMC2427396 | abstract | The order of the phosphates, and all the phosphate rates, which we took from reprints |
 | Terauchi 2007 | Terauchi and others, "ATPase activity of KaiC determines the basic timing for circadian clock of cyanobacteria", *PNAS* 104, 16377-16381. [doi](https://doi.org/10.1073/pnas.0706292104), PMC2042214 | abstract | ATP burned in a day. The abstract gives 15; the rest came from Paijmans 2017a |
 | van Zon 2007 | van Zon, Lubensky, Altena, ten Wolde, "An allosteric model of circadian KaiC phosphorylation", *PNAS* 104, 7420-7425. [doi](https://doi.org/10.1073/pnas.0608665104), PMC1863508 | search | Background: an early model where rings change shape |
+| Nakajima 2010 | Nakajima, Ito, Kondo, "In vitro regulation of circadian phosphorylation rhythm of cyanobacterial clock protein KaiC by KaiA and KaiB", *FEBS Lett.* 584, 898-902. [doi](https://doi.org/10.1016/j.febslet.2010.01.016) | no; its periods are from Lin 2014, Fig. 4E | Periods with different amounts of KaiA |
 | Rust 2011 | Rust, Golden, O'Shea, "Light-driven changes in energy metabolism directly entrain the cyanobacterial circadian oscillator", *Science* 331, 220-223. [doi](https://doi.org/10.1126/science.1197243), PMC3309039 | abstract | ADP slows adding phosphate; darkness shifts the clock |
 | Egli 2012 | Egli, Mori, Pattanayek, Xu, Qin, Johnson, "Dephosphorylation of the core clock protein KaiC … proceeds via an ATP synthase mechanism", *Biochemistry* 51, 1547-1558. [doi](https://doi.org/10.1021/bi201525n), PMC3293397 | abstract | Taking a phosphate off makes ATP again |
 | Phong 2013 | Phong, Markson, Wilhoite, Rust, "Robust and tunable circadian rhythms from differentially sensitive catalytic domains", *PNAS* 110, 1124-1129. [doi](https://doi.org/10.1073/pnas.1212113110), PMC3549141 | text, and its supplement | KaiB's rate, CI, the effect of ADP, "Model A" |
 | Nishiwaki-Ohkawa 2014 | Nishiwaki-Ohkawa, Kitayama, Ochiai, Kondo, "Exchange of ADP with ATP in the CII ATPase domain promotes autophosphorylation of cyanobacterial clock protein KaiC", *PNAS* 111, 4455-4460. [doi](https://doi.org/10.1073/pnas.1319353111), PMC3970490 | abstract | KaiA helps KaiC swap ADP for ATP |
 | Byrne 2014 | Byrne, "Computational modeling of protein interactions and phosphoform kinetics in the KaiABC cyanobacterial circadian clock". [arXiv:1405.3586](https://arxiv.org/abs/1405.3586), a preprint | text | Rules by counting, in `kai_rings.py` |
-| Lin 2014 | Lin, Chew, Chockanathan, Rust, "Mixtures of opposing phosphorylations within hexamers precisely time feedback in the cyanobacterial circadian clock", *PNAS* 111, E3937-E3945. [doi](https://doi.org/10.1073/pnas.1408692111), PMC4169968 | text, **not its supplement** | How a ring switches shape |
+| Lin 2014 | Lin, Chew, Chockanathan, Rust, "Mixtures of opposing phosphorylations within hexamers precisely time feedback in the cyanobacterial circadian clock", *PNAS* 111, E3937-E3945. [doi](https://doi.org/10.1073/pnas.1408692111), PMC4169968 | text, and the model in its supplement (pages 3 to 12) | How a ring switches shape; a full model to compare with ours |
 | Paijmans 2017a | Paijmans, Lubensky, ten Wolde, "A thermodynamically consistent model of the post-translational Kai circadian clock", *PLoS Comput. Biol.* [doi](https://doi.org/10.1371/journal.pcbi.1005415), [arXiv:1612.02715](https://arxiv.org/abs/1612.02715) | text, in part (the 2016 arXiv version) | Table of ATP burned, model against Terauchi 2007 |
 | Paijmans 2017b | The same authors, "Period robustness and entrainability of the Kai system to changing nucleotide concentrations", *Biophys. J.* 113, 157-173. [doi](https://doi.org/10.1016/j.bpj.2017.05.048), [arXiv:1612.08305](https://arxiv.org/abs/1612.08305) | text, in part | Background: why ATP doesn't change the period |
 | Snijder 2017 | Snijder and others, "Structures of the cyanobacterial circadian oscillator frozen in a fully assembled state", *Science* 355, 1181-1184. [doi](https://doi.org/10.1126/science.aag3218) | abstract; the numbers from search | A ring holds six KaiB and 12 KaiA |
 | Murakami 2019 | Murakami and others, "Cooperative binding of KaiB to the KaiC hexamer ensures accurate circadian clock oscillation in cyanobacteria", *Int. J. Mol. Sci.* 20, 4550. [doi](https://doi.org/10.3390/ijms20184550), PMC6769508 | search | Six KaiB bind at once |
 | Chavan 2021 | Chavan and others, "Reconstitution of an intact clock reveals mechanisms of circadian timekeeping", *Science* 374, eabd4453. [doi](https://doi.org/10.1126/science.abd4453), PMC8686788 | no | May say which amounts of each protein work |
+| Simon 2022 | Simon, Mukaiyama, Furuike, Akiyama, "Slow and temperature-compensated autonomous disassembly of KaiB-KaiC complex", *Biophys. Physicobiol.* 19, e190008. [doi](https://doi.org/10.2142/biophysico.bppb-v19.0008), free | text | **How fast KaiB leaves KaiC, with and without phosphates** |
+| Furuike 2022 | Furuike and others, "Regulation mechanisms of the dual ATPase in KaiC", *PNAS* 119, e2119627119. [doi](https://doi.org/10.1073/pnas.2119627119) | abstract | KaiA helps KaiB to leave completely |
+| Ito-Miwa 2026 | Ito-Miwa, Muranaka, Kondo, Terauchi, "Nucleotide-driven KaiC dynamics coordinate the core properties of the cyanobacterial circadian clock". [bioRxiv](https://doi.org/10.64898/2026.06.19.733361). A preprint | abstract | KaiA speeds up KaiB's leaving, before phosphates are added |
 | Lee 2026 | Lee, Hyeon, "Physical constraints on the rhythmicity of the biological clock", *Phys. Rev. Research* 8, 023033. [doi](https://doi.org/10.1103/9byx-f411), [arXiv:2507.20750](https://arxiv.org/abs/2507.20750) (2025) | text, in part | Reprints the 2007 rates (Table S1), and gives periods to check against (Fig. S4) |
 
 ### Everything else
@@ -71,7 +75,7 @@ Authors, titles and DOIs were checked against PubMed, arXiv or Crossref on 2026-
 
 The original project's own sources are in `reference/documentation/dissertation/references.bib` (not in git). They haven't been checked.
 
-**Copies.** The user's PDFs of Phong 2013, its supplement and Lin 2014 are in `reference/external-papers/`. Keep them out of git: they are copyrighted, and downloads can be stamped with
+**Copies.** The user's PDFs of Phong 2013 and Lin 2014, each with its supplement, are in `reference/external-papers/`. Keep them out of git: they are copyrighted, and downloads can be stamped with
 the reader's address. PubMed Central and pnas.org refuse automated reading, so ask for a copy.
 
 ## The KaiABC clock
@@ -84,7 +88,9 @@ the reader's address. PubMed Central and pnas.org refuse automated reading, so a
 | 3.4 µM KaiC, 1.3 µM KaiA | Phong 2013, Table S5; Lee 2026, section IV | `KAIC`, `KAIA` |
 | Each KaiC with only s traps 2 KaiA | Lee 2026, equation 2, as in Rust 2007's model | `kai.spc`, two joined KaiA |
 | KaiB joins at 0.133 an hour | Phong 2013, Table S5. Table S3 has the measurements: 0.12 to 0.14 for 0.5 to 4 times the KaiB | `BINDING` in `kai_2013.py` |
-| KaiB leaves KaiC at 0 to 0.02 an hour | Phong 2013, Table S3 | Not used. It fits "KaiB leaves slowly until s is gone" |
+| KaiB leaves KaiC at 0 to 0.02 an hour | Phong 2013, Table S3, on KaiC-EE, which always mimics both phosphates | Not used, now that Simon 2022 has measured both kinds. Its 0.0056 agrees |
+| KaiB leaves KaiC with almost no phosphates at 0.086 ± 0.014 an hour, and a mimic of both (S431D/T432E) at 0.0056 ± 0.0003 | Simon 2022, Fig. 4 and its text. At 30 °C, without KaiA. They swapped ATP for a form that KaiC can't burn, so that KaiB couldn't return | `LEAVES` in `kai_switch.py` |
+| Lin 2014's model: energies 1, 2, -1, -3.5 kT, KaiB binding at 0.15 and leaving at 0.03 an hour, 0.6 µM of rings | Lin 2014, supplement, Supplementary Table 1. **Chosen to give about 24 hours**; the note under the table says so of the 0.03. The 0.15 is the top of the measured range | `THEIRS`, `AS_PRINTED`, comparison only |
 | Trapping 5 and 0.1 KaiA | Phong 2013, Table S5. The supplement says not to take them literally | `MANY`, `FEW` |
 | ADP and ATP hold equally well (K = 1) | Phong 2013, Table S5. The main text measures 0.96 ± 0.18 (Fig. 3) | All models: adding slows in proportion to ATP's share |
 | ADP slows adding, not removal | Phong 2013, first page of results, citing Rust 2011 | `ADDING` |
@@ -94,6 +100,9 @@ the reader's address. PubMed Central and pnas.org refuse automated reading, so a
 | KaiA needed for half its effect: 0.45, 0.58, 1.9 and 1.07 µM, for four mixtures | Lin 2014, Fig. 2 A to D. Errors +0.06/-0.03, +0.25/-0.18, +1.2/-0.7, ±0.21 | `MIXES` in `kai_switch.py` |
 | KaiB held by rings with 0 to 100% s-only mimics | Lin 2014, Fig. 1F, **read from the graph by eye** | `SHARES`, `BOUND`, `ERRORS` |
 | Limits for rings of one kind | Lin 2014, Fig. 1A, by eye. The limits are ours | `SAME`, `AT_MOST`, `LOOSELY` |
+| Periods with 0.6 to 4 µM of KaiA, eight in all | Lin 2014, Fig. 4E, **from the coordinates in the PDF's drawing**, so good to about 0.1 hour. Four are their own, four from Nakajima 2010. Error bars, where drawn: ±1.3 hours at 1 µM, ±1.8 at 2, ±1.6 at 0.6, ±1.4 at 3.6 | `LIN`, `NAKAJIMA` in `kai_periods.py`, comparison only |
+| Least and most % with a phosphate | Lin 2014, Fig. 4B, the same way, after the first 10 hours. Our own fit to three of those curves gives 24.5, 22.7 and 23.4 hours at 1, 3 and 4 µM, against their 23.9, 22.5 and 23.3 | `RANGE`, comparison only |
+| 3.5 µM of KaiC and KaiB, 30 °C, 5 mM ATP | Lin 2014, Methods | `TUBE` |
 | The paper's own energies: 1, 3, -1, -4 kT | Lin 2014, the middles in Fig. 5A, by eye. Chosen by the authors to give 22 to 29 hours at 1.5 µM KaiA, and within 10% over the KaiA range | `PUBLISHED`, comparison only |
 
 Lin 2014 also gives checks we haven't built in: rings of mixed mimics switch with a Hill coefficient of about 3.3, against 1.2 for separate rings.
@@ -103,9 +112,10 @@ Lin 2014 also gives checks we haven't built in: rings of mixed mimics switch wit
 - *How often KaiC swaps its ATP on meeting KaiA* (0.25) and *how soon CI takes new ATP* (5 an hour). Both change the period; the tables are in the results.
 - *All of KaiA's effect is swapping ATP,* in the program. Nishiwaki-Ohkawa 2014 supports that KaiA causes the swap. It doesn't support that this is all KaiA does, and Phong 2013 speaks
   against it: ADP would then speed up removal too.
-- *A ring lets KaiB go when no KaiC in it has s.* From Phong 2013's model of single KaiC, and Byrne 2014's rings. If quick release replaces it, the clock stops, so it matters.
-- *KaiA and KaiB compete for the ring's shape,* as Lin 2014 describes. The equations are ours, written from the article.
-- *Averages for the lopsided errors* of Lin 2014. Using the upper errors instead gave 28.6 hours, not 27.7, and 71% of sets running, not 64%. With 120 sets, that is about what chance would do.
+- *KaiB leaves at one measured rate for each of a ring's shapes.* It isn't fitted, but no source says that the shape is what decides. The two measurements only fix its ends.
+- *KaiA acts on rings that hold KaiB,* as in Lin 2014's model.
+- *KaiA and KaiB compete for the ring's shape,* as Lin 2014 describes. We wrote the equations from the article, and the supplement's are the same (its equations 7 to 18).
+- *Averages for the lopsided errors* of Lin 2014. Using the upper errors instead gave 28.6 hours, not 27.7, and 71% of sets running, not 64% (with our first rules for KaiB). With 120 sets, that is about what chance would do.
 
 ### What failed, and why
 
@@ -116,6 +126,8 @@ Lin 2014 also gives checks we haven't built in: rings of mixed mimics switch wit
 | Trapping 2 KaiA for each single KaiC at KaiB's measured rate | Stops. It takes about 4, and a ring has room for only 2 each |
 | Rings that bind KaiB after a whole number of KaiC have s | 24 to 27 hours, but only by ignoring that t counts against, which Lin 2014 measured |
 | A ring that lets go of KaiB whenever its shape favours KaiA, at 1 an hour | Stops: rings let go too early |
+| KaiB leaving at once when no KaiC in the ring has s, and KaiA kept off rings with KaiB | From Phong 2013's model of single KaiC and Byrne 2014's rings. Over 100 times faster than Simon 2022 measured, and stopped with 3 µM of KaiA. Kept as `FIRST` in `kai_periods.py` |
+| Rings of six, against measured periods | Fail in part, even with KaiB's measured leaving rates: 4 hours slow, too deep, 12% of sets run with 3 µM of KaiA and none with 4. Lin 2014's single leaving rate let some run at 4, but with measured numbers it was 5 to 13 hours slow, and as deep |
 | Taking Lin 2014's energies as they are | Circular, as they were chosen to give the period. Used only for comparison |
 
 **A period near 24 hours is not evidence by itself.** Several wrong versions gave one.
@@ -124,8 +136,13 @@ Lin 2014 also gives checks we haven't built in: rings of mixed mimics switch wit
 
 - *Why does Phong 2013's Model A take 26.1 hours here, not 26.9?* Two solvers agree on 26.1.
 - *What keeps the real clock going at 25% ATP?* Most of our likely sets have stopped by 60%, Model A stops between 45% and 40% here, and Paijmans 2017a's model, which runs at 50%, doesn't at 25%.
-- *Are our ring equations the same as Lin 2014's?* With their energies ours give 24 to 28.5 hours over 0.5 to 2.5 µM, as theirs should, but only their supplement can settle it. The article is free at PMC4169968, which should link to it.
-- *Which amounts of KaiA and KaiB work in a test tube?* Lin 2014's Fig. 4E plots measured periods against KaiA: its own, and those of Nakajima, Ito and Kondo (2010). Our predictions haven't been compared with it. **This is the best next test, as it needs no new source.**
+- *How fast does KaiB leave a ring with few phosphates?* **Answered: 0.086 an hour,** 15 times as fast as with both phosphates (Simon 2022, who say "approximately 20-fold"). So Lin 2014's single rate of 0.03 is wrong at both ends, and our "at once" (10 an hour) is over 100 times too fast.
+  - *Built in 2026-12-30,* as `leaving` in `kai_switch.py`: each shape of a ring has one of the two rates. An earlier try in a script that wasn't kept, with 40 sets of energies, gave much the same, and rates at either end of the measured errors changed little.
+  - *Not measured:* KaiC with only s, or only t. The rule goes by the ring's shape. The rate is also for single KaiB, while our rings lose all six at once.
+- *Does KaiA make KaiB leave sooner?* Furuike 2022 and Ito-Miwa 2026 say so, but we have read only their abstracts. Simon 2022 measured without KaiA. No model here has it.
+- *Do Lin 2014's energies fit its own binding data?* By our reading, badly: chi squared of 22 for 15 measurements, where the best is 4. Nearly all of it comes from Fig. 1F, which we read by eye, so read that graph from its coordinates before saying so.
+- *Why does real KaiC keep more phosphate at its low point?* 16 to 48% remains, and ours goes down to about 8 to 21%. Neither more room for KaiA nor slower release of KaiB changes that, and Lin 2014's own model goes down to 4 to 20%. Rings out of step, or some KaiC that doesn't work, would do it, but neither has been tried.
+- *Why does the real period get shorter with more KaiA?* It goes from 28 hours at 0.6 µM to about 23. Ours stays the same, and Lin 2014's own model gets longer.
 - *Do rings swap KaiC with each other?* Byrne 2014 says so, and that it helps them keep in step. Our ring equations leave it out.
 
 ## The BZ reaction
