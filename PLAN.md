@@ -283,7 +283,8 @@ rhythm comes from particles reacting, it recovers from any start, and it stops w
 - *Waves (done):* unstirred, on a sheet of hexagons, it rests until something sets off a round wave (`programs/bz_waves.json`,
   [measurements](docs/results-since-2009.md#waves)). Spirals haven't been tried, and need a larger sheet.
 - *A second oscillator (done 2026-12-30):* KaiABC, a daily clock of three proteins (`programs/kai.json`, [measurements](docs/results-since-2009.md#a-protein-clock)). With
-  published rates and nothing fitted, it keeps time, and stops with too much KaiA or too little KaiB, as it should. Energy springs as its ATP remain to be tried.
+  published rates it keeps time, and stops with too much KaiA or too little KaiB, as it should. Energy springs serve as its ATP. It costs 11 ATP a day for each KaiC, and runs down in
+  the dark as derived. But it is more wasteful than the real clock, and more easily stopped by a shortage of ATP. The other half of KaiC, which burns ATP all the time, may explain both.
 
 **Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one
 window with a fixed number of particles, as in 2009. Adding enzyme pushed substrate out of the window, so more

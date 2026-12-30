@@ -313,48 +313,73 @@ New since 2009. Cyanobacteria tell the time of day with three proteins, KaiA, Ka
 `programs/kai.json` has 1,000 KaiC. Each gains and loses phosphate at two sites in a fixed order. KaiA drives this forwards. Late in the cycle
 KaiB traps KaiA on KaiC, which holds back those behind until the rest have finished, so they start again together.
 
-**Nothing is fitted here.** The rates come from [Rust and others, 2007](https://pubmed.ncbi.nlm.nih.gov/17916691/), who fitted them to
-experiments, as reprinted in [Table S1 of a 2025 paper](https://arxiv.org/abs/2507.20750). Solving their equations gives the periods that paper reports:
+**The rates are published, not fitted here.** They come from [Rust and others, 2007](https://pubmed.ncbi.nlm.nih.gov/17916691/), who fitted them to
+experiments, as reprinted in [Table S1 of a 2025 paper](https://arxiv.org/abs/2507.20750). Solving their equations gives about the periods that paper reports:
 
-| Hours in a cycle | Reported | Their equations | As the program works |
+| Hours in a cycle | Reported | Their equations | Equations for this program |
 |---|---:|---:|---:|
-| As they are | 21 | 20.7 | 22.7 |
+| As they are | 21 | 20.7 | 24.2 |
 | First two steps at 0.56 of their speed | 30 | 30.4 | stops |
-| First two steps at 1.5 times | 17 | 17.8 | 19.6 |
-| KaiA has half its effect at 0.35 µM, not 0.43 | 24 | 23.9 | 26.2 |
-| At 0.60 µM | 18 | 18.1 | 19.7 |
+| First two steps at 1.5 times | 17 | 17.8 | 21.3 |
+| KaiA has half its effect at 0.35 µM, not 0.43 | 24 | 23.9 | 27.0 |
+| At 0.60 µM | 18 | 18.1 | 21.5 |
 
-The program differs from the equations in two ways. Two fitted rates fall just below zero with much KaiA, which no reaction can do, so they stop at zero. And KaiA has no formula for
-its effect: it gives KaiC fresh ATP, which is then spent. That leads to the same formula, but with a delay, and the delay is why the last column is longer.
+**Energy adds up.** Mass and energy are both conserved in every reaction. Each site is a spring, wound when it has a phosphate, and so is KaiC's own ATP.
+- Adding a phosphate moves a unit from ATP to the site. Taking it off puts the unit back on ADP, which
+  [real KaiC is reported to do](https://www.osti.gov/scitech/biblio/1038276-dephosphorylation-core-clock-protein-kaic-cyanobacterial-kaiabc-circadian-oscillator-proceeds-via-atp-synthase-mechanism). Neither costs anything.
+- KaiC also burns ATP, which is lost as heat. KaiA then makes it swap the ADP for ATP from the water, and light rewinds what is spent.
+- The published rates allow this. Without KaiA, they add no phosphate at all, so none is ever added for free.
 
-**It keeps time.** The period is 24.2 hours (standard error 0.2), and single cycles vary by 3. A separate simulation of the rules, sharing no code with the engine, gives 23.9
-(0.2). *Being near 24 is luck, not evidence.* About 1 to 1.5 hours of it comes from the length of a tick, which is 0.02 hours: a protein that has reacted sits out the rest of
-its tick. With ticks half as long the period is 23.2 (0.4).
+**KaiA has no formula here.** Swapping and burning lead to the published formula for its effect, but with a delay, which is why the last column is longer. Also, two fitted
+rates fall just below zero with much KaiA. No reaction can do that, so here they stop at zero.
+
+**One choice was free:** the chance that a KaiC swaps when it meets KaiA, set at 0.5. It decides both the delay and the cost:
+
+| Chance of swapping | 2 | 1 | 0.5 | 0.25 | 0.18 | 0.1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Hours in a cycle | 22.3 | 23.0 | 24.2 | 26.1 | 27.4 | stops |
+| ATP burned by a KaiC in a day | 43 | 22 | 11 | 5.6 | 4.2 | 2.5 |
+
+(A chance of 2 stands for meeting twice as often.) So this clock can't be both quick and cheap, and below about 4 ATP a day it stops.
+
+**It keeps time.** The engine gives 25.5 hours (standard error 0.2), and single cycles vary by 3. KaiC burns 10.9 ATP a day. A simulation of the rules that shares no code with
+the engine gives 25.7 (0.3) and 10.9. *Being near 24 is luck, not evidence:* the free choice moves it, and about 1 hour comes from the length of a tick, as a protein that has
+reacted sits out the rest of its tick.
 
 **It needs the right amounts,** as the equations say. Swings are in the share of KaiC with any phosphate:
 
-| KaiA, µM (with 3.4 KaiC, 3.5 KaiB) | Equations: swing | Hours | Engine: swing | Hours |
-|---:|---:|---:|---:|---:|
-| 0.6 | stops | | 0.12 | 20 |
-| 0.8 | stops | | 0.16 | 20 |
-| 1.0 | 0.27 | 15.8 | 0.24 | 18.3 |
-| 1.3 (as in the program) | 0.41 | 22.7 | 0.38 | 23.4 |
-| 1.5 | 0.42 | 32.8 | 0.38 | 39 |
-| 1.8 | stops | | 0.03 | |
+| KaiA, µM (with 3.4 KaiC, 3.5 KaiB) | Equations: swing | Hours | ATP a day | Engine: swing | Hours | ATP a day |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.6 | stops | | 4.6 | 0.10 | 21 | 4.7 |
+| 0.8 | stops | | 6.0 | 0.14 | 19 | 6.3 |
+| 1.0 | 0.21 | 17.6 | 7.5 | 0.20 | 21.2 | 7.9 |
+| 1.3 (as in the program) | 0.34 | 24.2 | 11.1 | 0.30 | 25.7 | 10.6 |
+| 1.5 | 0.36 | 33.1 | 15.1 | 0.28 | 36 | 15.4 |
+| 1.8 | stops | | 28.0 | 0.03 | | 26.7 |
+| 2.6 | stops | | 34.1 | 0.03 | | 32.3 |
 
 - *With too much KaiA* it can't all be trapped, so nearly every KaiC keeps its phosphate. The same happens with little KaiB (0.5 µM) or none.
-- *With too little* the equations swing a few times and settle. Here chance keeps setting them off again, so there is an irregular wobble. The rules alone wobble as
-  much (0.12 and 0.17).
+- *With too little* the equations swing a few times and settle. Here chance keeps setting them off again, so there is an irregular wobble.
 
-**Left out, or unsure:**
-- Rings of six KaiC. Here each acts on any neighbour in its place, and they don't stay together.
-- ATP is only marked as fresh or spent, so the run doesn't show what the clock costs in energy.
-- How fast KaiC really swaps its ATP. Here every meeting with KaiA does it. That KaiA's published effect comes from this swap is my reading, not theirs.
-- The published equations ignore KaiB, so its amount was only tested as plenty, little and none.
-- Some papers on measured amounts couldn't be read, so the range that works in a test tube isn't compared here.
+**It runs down in the dark.** With 30 ATP for each KaiC and no light, it swings once more and then fades. The share with a phosphate follows the equations:
+
+| Hours | 6 | 18 | 24 | 30 | 42 | 54 | 66 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Engine (standard error 0.003 to 0.010) | 0.60 | 0.47 | 0.42 | 0.46 | 0.41 | 0.36 | 0.31 |
+| Equations | 0.60 | 0.44 | 0.41 | 0.46 | 0.42 | 0.37 | 0.31 |
+
+**Where it falls short of the real clock:**
+- *It wastes ATP.* Measured totals, as quoted in [a 2016 model](https://arxiv.org/abs/1612.02715), are 15.8 ATP a day for each KaiC with KaiA and KaiB, 18.1 with KaiA alone, and 14.5 with neither. Here they are 11, 29 and
+  almost none. Real KaiC has a second part that burns ATP all the time, which isn't modelled, so what is left for this part is even less than the totals.
+- *It is too sensitive to ATP.* The equations stop when under about 80% of the ATP and ADP in the water is ATP, and the period shortens on the way, from 24.2 hours to 22.5 at 85%.
+  [The real clock](https://rustlab.uchicago.edu/pdfs/phong2012.pdf) is reported to keep its period and keep going.
+- Both suggest that KaiA does more than swap ATP, or that the second part of KaiC matters. That swapping is all of KaiA's effect is my reading, not a published claim.
+- *Rings of six KaiC* are left out. Here each acts on any neighbour in its place, and they don't stay together.
+- *Not compared:* which amounts work in a test tube, as I couldn't read the papers that measured it.
 
 ```bash
 uv run spc run programs/kai.json
+uv run spc run programs/kai.json --set light=0 --set atp=30000
 uv run python spikes/kai_clock.py
 ```
 

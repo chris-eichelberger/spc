@@ -5,6 +5,8 @@
   "places": 100,
   "observe_every": 10,
   "conserve_mass": true,
+  "conserve_energy": true,
+  "light": "$light",
   "constants": {
     "none_to_t": 9582,
     "t_to_both": 4258,
@@ -15,55 +17,26 @@
     "both_to_t": 3460,
     "s_to_both": 10114,
     "none_to_s": 1065,
-    "swap": 1000000,
-    "spend": 63235,
+    "swap": 500000,
+    "burn": 31618,
     "kaiA": 191,
-    "kaiB": 1030
+    "kaiB": 1030,
+    "atp": 2000,
+    "light": 2000
   },
   "infuse": [
-    {
-      "copies": 1000,
-      "particles": [
-        "kaiC(0, 0, 0, free())"
-      ]
-    },
-    {
-      "copies": "$kaiA",
-      "particles": [
-        "kaiA()"
-      ]
-    },
-    {
-      "copies": "$kaiB",
-      "particles": [
-        "kaiB()"
-      ]
-    }
+    { "copies": 1000, "particles": ["kaiC(energy(0), energy(0), energy(0), free())"] },
+    { "copies": "$kaiA", "particles": ["kaiA()"] },
+    { "copies": "$kaiB", "particles": ["kaiB()"] },
+    { "copies": "$atp", "particles": ["energy(1)"] }
   ],
   "observe": [
-    {
-      "name": "no phosphate",
-      "count": "kaiC(0, 0, ...)"
-    },
-    {
-      "name": "t only",
-      "count": "kaiC(1, 0, ...)"
-    },
-    {
-      "name": "both",
-      "count": "kaiC(1, 1, ...)"
-    },
-    {
-      "name": "s only",
-      "count": "kaiC(0, 1, ...)"
-    },
-    {
-      "name": "fresh ATP",
-      "count": "kaiC(_, _, 1, _)"
-    },
-    {
-      "name": "free KaiA",
-      "count": "kaiA()"
-    }
+    { "name": "no phosphate", "count": "kaiC(energy(0), energy(0), ...)" },
+    { "name": "t only", "count": "kaiC(energy(1), energy(0), ...)" },
+    { "name": "both", "count": "kaiC(energy(1), energy(1), ...)" },
+    { "name": "s only", "count": "kaiC(energy(0), energy(1), ...)" },
+    { "name": "KaiC with ATP", "count": "kaiC(_, _, energy(1), _)" },
+    { "name": "free KaiA", "count": "kaiA()" },
+    { "name": "ATP in the water", "count": "energy(1)" }
   ]
 }
