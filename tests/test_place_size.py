@@ -7,6 +7,7 @@ from place_size import (
     measured_two_cells,
     measured_wait,
     repeats,
+    rules_alone,
     summarise,
 )
 
@@ -44,10 +45,20 @@ def test_the_wait_depends_on_the_size_of_a_place(
     assert average / narrower**2 == pytest.approx(expected, abs=4 * error / narrower**2)
 
 
-@pytest.mark.parametrize(("narrower", "expected"), [(0.5, 1.44), (2, 2.40)])
+@pytest.mark.parametrize(("narrower", "expected"), [(0.5, 1.516), (1, 2.336), (2, 2.425)])
 def test_two_cells_need_places_no_wider_than_they_have(narrower: float, expected: float) -> None:
-    assert derived_two_cells(narrower) == pytest.approx(expected, abs=0.01)
+    assert derived_two_cells(narrower) == pytest.approx(expected, abs=0.001)
     average, error = summarise(
-        measured_two_cells, [(narrower, seed) for seed in range(12)], WORKERS
+        measured_two_cells, [(narrower, seed) for seed in range(60)], WORKERS
     )
-    assert average == pytest.approx(expected, abs=4 * error + 0.05 * expected)
+    assert average == pytest.approx(expected, abs=4 * error + 0.012 * expected)
+
+
+def test_two_cells_differ_from_theory_only_because_places_vary_together() -> None:
+    linked, unlinked = (
+        summarise(rules_alone, [(1, seed, linked) for seed in range(12)], WORKERS)
+        for linked in (True, False)
+    )
+    derived = derived_two_cells(1)
+    assert unlinked[0] == pytest.approx(derived, abs=4 * unlinked[1])
+    assert linked[0] > derived + 4 * linked[1]

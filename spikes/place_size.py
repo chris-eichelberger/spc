@@ -83,41 +83,100 @@ def measured_wait(job: tuple[Layout, int, int, int]) -> float:
     return waited / LOOSE
 
 
+def two_cells(narrower: float) -> tuple[int, int, float]:
+    """The places, and the enzymes in each with their chance of success in a tick."""
+    enzymes = round(20 / narrower)
+    return round(20 * narrower), enzymes, 1 / (enzymes * narrower**2)
+
+
 def derived_two_cells(narrower: float) -> float:
-    """A in the cell that uses it up, if the number in each place varies as a Poisson count.
+    """A in the cell that uses it up, following the chance of every number of A and B in a place.
 
     Each enzyme picks one A and succeeds with its chance. So a place uses up the A it has, or as
-    many as there are enzymes that succeed, whichever is less.
+    many as there are enzymes that succeed, whichever is less. Places next door are taken to vary
+    independently. In fact they rise and fall together a little, which changes the result by about
+    1%: see `rules_alone`.
     """
-    places, enzymes = round(20 * narrower), round(20 / narrower)
-    chance = 1 / (enzymes * narrower**2)
-    succeed = [comb(enzymes, n) * chance**n * (1 - chance) ** (enzymes - n) for n in range(41)]
+    places, enzymes, chance = two_cells(narrower)
+    half, average = places // 2, 100 / places
+    most = max(24, int(2 * average + 9 * sqrt(2 * average)) + 6)
+    n = np.arange(most)
+    succeed = np.array(
+        [comb(enzymes, k) * chance**k * (1 - chance) ** (enzymes - k) for k in range(most)]
+    )
+    uses = np.tril(np.tile(succeed, (most, 1)), -1)  # the chance, with this many A (row)
+    np.fill_diagonal(uses, 1 - uses.sum(1))
 
-    def used(amount: Amounts) -> Amounts:
-        exactly = np.exp(-amount)
-        fewer, total = np.zeros(places), np.zeros(places)
-        for n in range(1, enzymes + 1):
-            fewer = fewer + exactly
-            exactly = exactly * amount / n
-            total += sum(succeed[n:]) * (1 - fewer)
-        return total
+    # Adding independent numbers multiplies the transforms of their chances. If each particle
+    # comes along with chance p, the transform of n of them is (1 - p + p * wave) ** n.
+    wave = np.exp(-2j * np.pi * n / most)
 
-    move = movement(Layout(places), 0.2)
-    left = np.arange(places) < places // 2
-    a = np.full(places, 100 / places)
+    def along(p: float) -> NDArray[np.complex128]:
+        return np.asarray((1 - p + p * wave)[None, :] ** n[:, None], dtype=np.complex128)
+
+    leave = along(0.2)
+    stay = np.array([along(0.8 if place == 0 else 0.6) for place in range(half)])
+    poisson = np.exp(-average) * np.cumprod(np.r_[1, average / n[1:]])
+    # The left cell: place, number of A, number of B. The right one mirrors it, with A for B.
+    chances: Amounts = np.repeat(np.outer(poisson, poisson)[None], half, 0)
     for _ in range(round(60 * narrower**2) + 50):
-        a = move @ a
-        a = np.where(left, a - used(a), a + used(200 / places - a))
-    return float(a[left].sum())
+        leaving = leave.T @ chances @ leave
+        mixed: NDArray[np.complex128] = stay.transpose(0, 2, 1) @ chances @ stay
+        mixed[1:] *= leaving[:-1]
+        mixed[:-1] *= leaving[1:]
+        mixed[-1] *= leaving[-1].T
+        moved: Amounts = np.fft.ifft2(mixed).real.astype(np.float64)
+        chances = np.zeros_like(moved)
+        for used in range(most):
+            changed = moved * uses[:, used][None, :, None]
+            chances[:, : most - used, used:] += changed[:, used:, : most - used]
+        chances /= chances.sum((1, 2), keepdims=True)
+    return float((chances.sum(2) * n).sum())
+
+
+def rules_alone(job: tuple[float, int, bool]) -> float:
+    """The same amount from 1,000 simulations of whole numbers, with no code of the engines.
+
+    Unless places are `linked`, their contents are swapped between simulations in every tick. That
+    leaves what happens in each place alone, but places next door no longer vary together.
+    """
+    narrower, seed, linked = job
+    places, enzymes, chance = two_cells(narrower)
+    rng = np.random.default_rng([seed, linked])
+    left = np.arange(places) < places // 2
+    a, b = (rng.multinomial(100, np.full(places, 1 / places), size=1000) for _ in range(2))
+
+    def move(counts: NDArray[np.int64]) -> NDArray[np.int64]:
+        down = rng.binomial(counts, 0.2)
+        up = rng.binomial(counts - down, 0.25)  # 0.2 of them all
+        down[:, 0] = up[:, -1] = 0
+        found = counts - down - up
+        found[:, :-1] += down[:, 1:]
+        found[:, 1:] += up[:, :-1]
+        return found
+
+    start = round(60 * narrower**2) + 50
+    amounts = []
+    for tick in range(start + 200):
+        a, b = move(a), move(b)
+        succeed = rng.binomial(enzymes, chance, size=a.shape)
+        change = np.minimum(b, succeed) * ~left - np.minimum(a, succeed) * left
+        a, b = a + change, b - change
+        if not linked:
+            other = rng.random(a.shape).argsort(0)
+            a, b = np.take_along_axis(a, other, 0), np.take_along_axis(b, other, 0)
+        if tick >= start:
+            amounts.append((a[:, left].sum() + b[:, ~left].sum()) / 2000)
+    return statistics.mean(amounts)
 
 
 def measured_two_cells(job: tuple[float, int]) -> float:
     narrower, seed = job
-    places, enzymes = round(20 * narrower), round(20 / narrower)
+    places, enzymes, chance = two_cells(narrower)
     tick = max(round(narrower**2), 1)
     data = json.loads(TWO_CELLS.read_text())
     data |= {"seed": seed, "places": places, "ticks": 400 * tick, "observe_every": tick}
-    data["constants"]["speed"] = round(1000 / (enzymes * narrower**2))
+    data["constants"]["speed"] = round(1000 * chance)
     half = places // 2
     regions = data["space"]["regions"] = {
         "left": {"x": [0, half - 1]},
@@ -171,12 +230,16 @@ def main() -> None:
         print(f"  {size:<18}  {chance:>6}   {shown:>25}   {derived:>7.1f}")
 
     print("\nTwo cells: A left where it is used up, of 100")
-    for ratio in (0.5, 1, 2, 5, 10):
-        shown = "-"
-        if ratio <= 5:
-            average, error = summarise(measured_two_cells, [(ratio, s) for s in range(18)])
-            shown = f"{average:.2f} ({error:.2f})"
-        print(f"  {20 * ratio:>4.0f} places  {shown:>12}   derived {derived_two_cells(ratio):.2f}")
+    print("               engine          rules alone     places unlinked   derived")
+    for ratio, runs in ((0.5, 360), (1, 360), (2, 180), (5, 36)):
+        found = [summarise(measured_two_cells, [(ratio, seed) for seed in range(runs)])]
+        if ratio <= 2:
+            found += [
+                summarise(rules_alone, [(ratio, seed, linked) for seed in range(18)])
+                for linked in (True, False)
+            ]
+        columns = "".join(f"{average:>9.3f} ({error:.3f})" for average, error in found)
+        print(f"  {20 * ratio:>4.0f} places{columns:<51}{derived_two_cells(ratio):>6.3f}")
 
 
 if __name__ == "__main__":

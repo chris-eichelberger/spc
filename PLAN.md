@@ -503,28 +503,30 @@ whichever are scarcer.
 **What if computing costs energy? (measured in NAND)** NAND and the others change plain integers for free, while real cells pay to
 switch a signal. [`spikes/nand_energy_cost.py`](spikes/nand_energy_cost.py) tries three ways to pay one unit from an `energy(1)`.
 Theory first. If making a 1 and making a 0 cost the same, scarce energy slows both alike, and the balance stays at 1 - a = a²,
-0.618 ones. If only making a 1 costs, and φ is the chance of finding energy, the balance moves to φ(1 - a) = a². The speed follows from
-the scarcest item in each place, with as much paid as light absorbed. Averages of 6 runs, with nothing fitted:
+0.618 ones. If only making a 1 costs, scarce energy slows that alone, and the balance moves towards zeros. The speed follows from
+the scarcest item in each place, with as much paid as light absorbed. For a one-sided cost, every order of turns in a place is worked out.
+Averages of 18 runs, with nothing fitted:
 
 | What pays | Light | Ones, found | Derived | Reactions per tick, found | Derived |
 |---|---:|---:|---:|---:|---:|
-| Nothing | | 0.618 | 0.618 | 698 | 698 |
+| Nothing | | 0.618 | 0.618 | 699 | 699 |
 | Every reaction | 50 | 0.620 | 0.618 | 50 | 50 |
-| | 600 | 0.618 | 0.618 | 520 | 519 |
-| | 2,000 | 0.618 | 0.618 | 637 | 636 |
+| | 600 | 0.618 | 0.618 | 520 | 520 |
+| | 2,000 | 0.618 | 0.618 | 637 | 637 |
 | Every switch | 50 | 0.619 | 0.618 | 65 | 65 |
-| | 600 | 0.618 | 0.618 | 601 | 600 |
-| | 2,000 | 0.618 | 0.618 | 654 | 653 |
-| Only setting a 1 | 10 | 0.194 | 0.193 | 9.2 | 9.2 |
-| | 150 | 0.456 | 0.454 | 51.5 | 50.8 |
-| | 600 | 0.490 | 0.485 | 59.3 | 58.0 |
+| | 600 | 0.618 | 0.618 | 601 | 601 |
+| | 2,000 | 0.618 | 0.618 | 654 | 654 |
+| Only setting a 1 | 10 | 0.192 | 0.192 | 9.2 | 9.2 |
+| | 150 | 0.458 | 0.457 | 51.9 | 52.0 |
+| | 600 | 0.490 | 0.490 | 59.5 | 59.6 |
 
 (The last three have 3,000 places, not 300, so their speeds can't be compared with the others.)
 - *A fair cost limits the speed, not the answer.*
 - *Paying per switch wastes nothing.* About 24% of reactions put back the same value, and charging for those buys nothing.
 - *A one-sided cost changes the answer,* even in bright light, as long as some enzymes find no energy.
-- *Not explained:* with a one-sided cost, 1% more ones and 2% more reactions are found than derived at the brightest. That is more than chance.
-  Perhaps enzymes compete for the same wires, which the derivation ignores.
+- *A gap, explained 2026-12-30.* With a one-sided cost, 1% more ones and 2% more reactions were found than first derived at the brightest. That
+  derivation gave each pair of wires one try per tick. But an enzyme whose `when` fails lets go, and another may try the same wires. Working out every
+  order of turns closes the gap, on both engines. Competition between setting and resetting, the first suspect, hardly matters.
 - Only NAND was tried. It settles to a balance; a program that must finish, like Fibonacci, may differ.
 
 **Done when** there is a written recommendation backed by those rewrites, and either a per-program
@@ -575,8 +577,11 @@ each connection the same chance in both directions makes the resting state unifo
 - *A lasting gradient has the shape derived.* If each particle decays with chance q and takes each connection with chance p, it
   thins out by a factor r per place, where r + 1/r = 2 + q/(p(1 - q)).
 - *Two cells stay different* (`programs/two_cells.json`). With 20 enzymes in every place, 2.27 of 100 A should be on the side that uses
-  it up, and 2.37 were (standard error 0.03). That is 4% more than derived, which I can't yet explain. When the
-  enzymes are placed at random, as in the program itself, it is about 12% more, probably because some places get fewer.
+  it up if counts varied as Poisson, and 2.35 were: 4% more. *Explained 2026-12-30.* Where enzymes run out of A, its count varies more than
+  Poisson, by 19% at the border, so more turns find none. Following the chance of every count in each place gives 2.34. The other 1% is because places next
+  door rise and fall together: with only that link cut, a simulation of the rules alone gives 2.34 too ([`spikes/place_size.py`](spikes/place_size.py)).
+  When enzymes react without ever running out, Poisson is right, and theory and simulation agree (2.02). With the enzymes placed at random, as in the
+  program itself, it is 2.41, and the rules alone give the same.
 - *NAND and NOR hold their own ground* (`programs/nand_nor.json`). Wires spread exactly as diffusion says, and each side settles where
   reactions balance movement, as derived ([measurements](docs/results-since-2009.md#nand-against-nor)). If the enzymes wander too, it is a draw.
 - *TSP works with its enzymes split across regions* (`programs/tsp_split.json`). It always finds the shortest trip, but takes 1,186 ticks instead of 53.
@@ -701,13 +706,14 @@ radius:
   - *That can be corrected.* Raising the chance to 0.756, as derived, brought it back to 89.
   - *`two_cells` has places about as wide as they can be.* The A left on the side that uses it up, out of 100, at the same physical size:
 
-    | Places | 10 | 20 (as in the program) | 40 | 100 | 200 |
-    |---|---:|---:|---:|---:|---:|
-    | Derived | 1.44 | 2.27 | 2.40 | 2.36 | 2.31 |
-    | Measured (standard error 0.04 to 0.06) | 1.56 | 2.35 | 2.37 | 2.48 | |
+    | Places | 10 | 20 (as in the program) | 40 | 100 |
+    |---|---:|---:|---:|---:|
+    | Derived | 1.52 | 2.34 | 2.42 | 2.36 |
+    | The rules alone, without the engine (0.001 to 0.003) | 1.51 | 2.35 | 2.45 | |
+    | Measured (standard error 0.01 to 0.04) | 1.51 | 2.35 | 2.45 | 2.35 |
 
     The total is steady from 20 places up, but at 20 nearly all of that A is in the one place at the border, so its gradient can't be seen.
-    The engine is often a few percent above the derivation, which I still can't explain.
+    An earlier derivation, which took counts to be Poisson, was up to 5% too low.
   - *Not checked:* the other programs in space. Steps that need three or four particles at once, as in the BZ waves, change much more with
     place size, so their settings hold only for the size they use.
 - *What does it cost programs? (partly answered)* Splitting TSP's three steps across regions costs time to cross between them, which grows as the

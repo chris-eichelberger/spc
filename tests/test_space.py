@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from place_size import derived_two_cells
 
 from spc.config import ConfigError, parse_config
 from spc.engine import Compartment
@@ -440,6 +441,11 @@ def sugar(seed: int) -> list[tuple[int, int, int]]:
     return [(row[names[0]] or 0, row[names[1]] or 0, row[names[2]] or 0) for row in rows]
 
 
+def at_least(chances: Sequence[float]) -> list[float]:
+    """From the chances of exactly 0, 1, 2..., those of at least 1, 2, 3..."""
+    return [1 - sum(chances[: k + 1]) for k in range(20)]
+
+
 def expected_sugar(ticks: int) -> list[tuple[float, float]]:
     """All the glucose, and that in the cell, worked out from the rules with nothing fitted."""
     layout = Layout(12, 12)
@@ -671,32 +677,6 @@ def test_regions_need_a_space() -> None:
 # --- the two cells
 
 
-def at_least(chances: Sequence[float]) -> list[float]:
-    """From the chances of exactly 0, 1, 2..., those of at least 1, 2, 3..."""
-    return [1 - sum(chances[: k + 1]) for k in range(20)]
-
-
-def expected_two_cells() -> float:
-    """How much A the left cell should hold, with 20 enzymes in each place and nothing fitted.
-
-    Each enzyme acts on one particle in a tick with chance 0.05. In each place, the scarcer of those
-    ready to act and the particles there sets how many react.
-    """
-    ready = at_least([math.comb(20, k) * 0.05**k * 0.95 ** (20 - k) for k in range(21)])
-
-    def changed(average: float) -> float:
-        present = at_least([math.exp(-average) * average**k / math.factorial(k) for k in range(21)])
-        return sum(x * y for x, y in zip(ready, present, strict=True))
-
-    a, b = [5.0] * 20, [5.0] * 20
-    for _ in range(3000):
-        a, b = spread(Layout(20), 0.2, a), spread(Layout(20), 0.2, b)
-        lost = [changed(n) for n in a[:10]] + [-changed(n) for n in b[10:]]
-        a = [n - change for n, change in zip(a, lost, strict=True)]
-        b = [n + change for n, change in zip(b, lost, strict=True)]
-    return sum(a[:10])
-
-
 def a_on_the_left(seed: int) -> float:
     """The average over time. B on the right is its mirror image, so both are used."""
     rules = parse_program((ROOT / "programs/two_cells.spc").read_text(), {"speed": 50})
@@ -720,7 +700,7 @@ def a_on_the_left(seed: int) -> float:
 def test_two_cells_keep_the_difference_that_theory_predicts() -> None:
     with ProcessPoolExecutor(8) as pool:
         found = statistics.mean(pool.map(a_on_the_left, range(8)))
-    assert found == pytest.approx(expected_two_cells(), rel=0.1)
+    assert found == pytest.approx(derived_two_cells(1), rel=0.05)
     assert found < 3  # of 100
 
 
