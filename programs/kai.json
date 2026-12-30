@@ -17,15 +17,17 @@
     "both_to_t": 3460,
     "s_to_both": 10114,
     "none_to_s": 1065,
-    "swap": 500000,
-    "burn": 31618,
+    "swap": 250000,
+    "burn": 15809,
+    "ci_burn": 9091,
+    "ci_refill": 100000,
     "kaiA": 191,
     "kaiB": 1030,
     "atp": 2000,
     "light": 2000
   },
   "infuse": [
-    { "copies": 1000, "particles": ["kaiC(energy(0), energy(0), energy(0), free())"] },
+    { "copies": 1000, "particles": ["kaiC(energy(0), energy(0), energy(0), energy(1), grip(kaiB()))"] },
     { "copies": "$kaiA", "particles": ["kaiA()"] },
     { "copies": "$kaiB", "particles": ["kaiB()"] },
     { "copies": "$atp", "particles": ["energy(1)"] }
@@ -35,7 +37,8 @@
     { "name": "t only", "count": "kaiC(energy(1), energy(0), ...)" },
     { "name": "both", "count": "kaiC(energy(1), energy(1), ...)" },
     { "name": "s only", "count": "kaiC(energy(0), energy(1), ...)" },
-    { "name": "KaiC with ATP", "count": "kaiC(_, _, energy(1), _)" },
+    { "name": "KaiC with ATP", "count": "kaiC(_, _, energy(1), ...)" },
+    { "name": "KaiC with KaiB", "count": "kaiC(_, _, _, _, grip(_, kaiB(), ...))" },
     { "name": "free KaiA", "count": "kaiA()" },
     { "name": "ATP in the water", "count": "energy(1)" }
   ]
