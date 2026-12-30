@@ -416,11 +416,44 @@ cycle at 75% and 50% ATP takes 21.6 and 19.0, and they say 21.7 and 18.8. Here i
 - *It cures the trouble with low ATP,* but only if each KaiC traps about 4 KaiA or more. At 4, the period stays within 3% down to half the ATP.
 - *With 2, the measured KaiB rate stops the clock.* So this program runs only because its KaiB binds about three times too fast.
 - *But a whole ring of six KaiC holds at most 12 KaiA,* or [six pairs](https://pubmed.ncbi.nlm.nih.gov/28302852/), which is 2 for each KaiC.
-- *Rings may settle this.* KaiB is found on rings [only six at a time](https://pmc.ncbi.nlm.nih.gov/articles/PMC6769508/). So if a few KaiC at the last step are enough for the whole ring to trap KaiA, each of those few accounts for more than 2.
-  That is a guess until rings are modelled.
+- *Rings settle this,* as the next part shows.
 
 ```bash
 uv run python spikes/kai_2013.py
+```
+
+### Rings of six
+
+Also equations only. KaiC works in rings of six. Here six KaiB bind a ring at once, as [reported](https://pmc.ncbi.nlm.nih.gov/articles/PMC6769508/), at the measured 0.133 an hour, and the ring then has room for 12 KaiA. So there are only 2 for
+each KaiC, with which single KaiC stop. The phosphate rates are still those of 2007, ADP slows only adding phosphate, and KaiA has its published effect at once, with no delay.
+
+**The clock can run, if a few KaiC speak for the whole ring.** As in the 2013 model, KaiC with the last phosphate count towards binding KaiB, whether or not they also have the first, but only those with the last alone make the ring trap KaiA.
+Hours in a cycle, by how many of the six it takes:
+
+| To bind KaiB | To trap KaiA | All ATP | 90% | 75% | 60% | 50% |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 2 | 22.0 | 20.9 | 19.4 | 18.4 | stops |
+| 2 | 1 | 21.4 | 20.5 | 19.2 | 17.8 | 17.3 |
+| 2 | 2 | 24.2 | 23.5 | 22.5 | 21.8 | 22.2 |
+| 3 | 1 | 22.8 | 22.1 | 21.3 | stops | stops |
+| 3 | 2 | 26.8 | 26.4 | 26.0 | 26.8 | stops |
+| 4 | 2 | 31.4 | 31.9 | 34.2 | stops | stops |
+
+- *Two or three to bind and two to trap* do best: 24 to 27 hours, and within 3 to 10% of that down to 60% ATP. The real clock keeps within 5%, down to 25% ATP.
+- *It isn't a prediction of 24 hours.* The two numbers weren't measured, and other choices give 19 to 50 hours, or stop. If it takes three to trap, it always stops.
+- *This explains the 5* in the 2013 model. Each KaiC that makes a ring trap KaiA accounts for up to 6 of them when two do it.
+
+**Other rules do worse.**
+- *Only KaiC with the last phosphate alone count.* With one of the six enough, it takes 29.8 hours, but only 20.3 at half the ATP. With three, as in [an earlier model of rings](https://arxiv.org/abs/1405.3586), it stops, though that model let KaiB bind faster.
+- *KaiC with the first phosphate alone count against.* It always stops.
+- *Rings that swap KaiC* now and then (0.1 an hour) change little. At 1 an hour, the cycle doubles.
+
+These hold for any starting state that was tried. If KaiB never binds, the rings follow the equations for single KaiC exactly, as they should.
+
+**What would decide it** is how many KaiC a ring needs, which [Lin and others, 2014](https://pubmed.ncbi.nlm.nih.gov/25197081/) measured with mixed rings. I haven't been able to read it.
+
+```bash
+uv run python spikes/kai_rings.py
 ```
 
 ### Running it
