@@ -346,8 +346,8 @@ Taking it off puts the unit back on ADP, which [real KaiC is reported to do](htt
 
 The measured totals are second-hand, as quoted in [a 2016 model](https://arxiv.org/abs/1612.02715). The chance of swapping also changed, from 0.5 to 0.25, as explained below.
 - *The cost is better.* It is near the measured total when the clock runs, and no longer almost nothing without KaiA. With KaiA alone it is still too high.
-- *The period is worse.* Waiting for the second part adds a delay. The 2007 rates were fitted without one, so they probably make up for it already. The 2013 paper has its own rates,
-  but they are in a supplement I couldn't get.
+- *The period is worse.* Waiting for the second part adds a delay. The 2007 rates were fitted without one, so they may make up for it already. The 2013 paper uses the same rates,
+  with KaiB binding more slowly still, and its own cycle takes 26.9 hours. See [below](#what-the-2013-model-adds).
 
 **Why it is too sensitive to ATP.** The second part alone doesn't fix this. Solving the published formula in four ways shows why. Hours in a cycle:
 
@@ -361,7 +361,7 @@ The measured totals are second-hand, as quoted in [a 2016 model](https://arxiv.o
 - *The second part* lets the clock survive with less ATP. *ADP slowing only the adding* keeps the period steady. The real clock needs both.
 - The 2013 paper measured that ADP slows adding phosphate, but leaves its removal alone. In this program ADP also speeds up removal, because swapping ATP is all that KaiA does. So **that is wrong**, and KaiA must do
   something more to KaiC. That swapping was all of its effect was my reading, not a published claim.
-- None of the four lasts to 40% ATP, as the 2013 model does. That may be down to its different rates, or because in it each KaiC [traps more KaiA](https://arxiv.org/abs/1612.08305).
+- None of the four lasts to 50% ATP, as the 2013 model does. That is because in it each KaiC traps more KaiA.
 
 **Two choices were free.**
 
@@ -394,6 +394,36 @@ The measured totals are second-hand, as quoted in [a 2016 model](https://arxiv.o
 | Equations | 0.61 | 0.63 | 0.55 | 0.42 | 0.41 | 0.38 | 0.27 |
 
 **Also left out:** rings of six KaiC. Here each acts on any neighbour in its place, and they don't stay together. And I haven't compared which amounts work in a test tube, as I couldn't read the papers that measured it.
+
+### What the 2013 model adds
+
+These are equations only. The program doesn't use them yet. The supplement of [Phong and others](https://pmc.ncbi.nlm.nih.gov/articles/PMC3549141/) gives their model in full. It differs from this program in three ways: KaiB binds at a measured 0.133 an hour, not about 0.4;
+ADP slows only adding phosphate; and each KaiC at the last step traps 5 KaiA, not 2. They chose the 5 to make the model work, and say not to take it literally.
+
+**Their model is reproduced, nearly.** A cycle takes 26.1 hours, and they say 26.9. A second solver also gives 26.1, so the numbers they print don't quite give their result. Scaled to 24 hours, the
+cycle at 75% and 50% ATP takes 21.6 and 19.0, and they say 21.7 and 18.8. Here it stops between 45% and 40% ATP, where they say it still goes at 40%.
+
+**A better KaiA.** Here KaiA switches a KaiC on, and it later switches off by itself. While on, it has the published rates, and ADP slows only the adding. Hours in a cycle, with the measured KaiB rate:
+
+| Share of ATP in the water | 1 | 0.9 | 0.75 | 0.5 | 0.45 | 0.4 |
+|---|---:|---:|---:|---:|---:|---:|
+| Each KaiC traps 8 KaiA | 29.9 | 29.1 | 27.8 | 25.1 | 24.5 | 23.9 |
+| 5 | 31.1 | 30.6 | 29.7 | 28.3 | 28.3 | stops |
+| 4 | 32.5 | 32.1 | 31.6 | 32.1 | stops | stops |
+| 3 | 37.1 | 37.3 | 38.3 | stops | stops | stops |
+| 2 | stops | stops | stops | stops | stops | stops |
+
+- *It cures the trouble with low ATP,* but only if each KaiC traps about 4 KaiA or more. At 4, the period stays within 3% down to half the ATP.
+- *With 2, the measured KaiB rate stops the clock.* So this program runs only because its KaiB binds about three times too fast.
+- *But a whole ring of six KaiC holds at most 12 KaiA,* or [six pairs](https://pubmed.ncbi.nlm.nih.gov/28302852/), which is 2 for each KaiC.
+- *Rings may settle this.* KaiB is found on rings [only six at a time](https://pmc.ncbi.nlm.nih.gov/articles/PMC6769508/). So if a few KaiC at the last step are enough for the whole ring to trap KaiA, each of those few accounts for more than 2.
+  That is a guess until rings are modelled.
+
+```bash
+uv run python spikes/kai_2013.py
+```
+
+### Running it
 
 ```bash
 uv run spc run programs/kai.json

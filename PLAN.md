@@ -284,7 +284,8 @@ rhythm comes from particles reacting, it recovers from any start, and it stops w
   [measurements](docs/results-since-2009.md#waves)). Spirals haven't been tried, and need a larger sheet.
 - *A second oscillator (done 2026-12-30):* KaiABC, a daily clock of three proteins (`programs/kai.json`, [measurements](docs/results-since-2009.md#a-protein-clock)). Rates are published, and
   energy springs serve as its ATP. It burns 14 ATP a day for each KaiC, near the measured 15.8, and runs down in the dark as derived. KaiC's second ATP-burning part is needed, as in life. But a cycle
-  takes 35 hours, not 24, and the clock stops when ATP is short. The reason for the second is known: here ADP speeds up losing phosphate, which real ADP doesn't. KaiA needs another effect.
+  takes 35 hours, not 24, and the clock stops when ATP is short. The reason for the second is known: here ADP speeds up losing phosphate, which real ADP doesn't. In equations, a better KaiA cures
+  it, but with KaiB binding at its measured rate, each KaiC must then trap about 4 KaiA, and in a ring of six there is room for only 2 each. Next: rings, where a few KaiC may commit all six.
 
 **Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one
 window with a fixed number of particles, as in 2009. Adding enzyme pushed substrate out of the window, so more
