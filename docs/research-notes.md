@@ -37,16 +37,23 @@ Authors, titles and DOIs were checked against PubMed, arXiv or Crossref on 2026-
 
 ### Everything else
 
-| Subject | Source | Read | Used for |
+| Key | Source | Read | Used for |
 |---|---|---|---|
-| BZ reaction | Field, Kőrös, Noyes, "Oscillations in chemical systems. II", *J. Am. Chem. Soc.* 94, 8649-8664 (1972). [doi](https://doi.org/10.1021/ja00780a001) | no | The accepted explanation. **Cite this for the steps in `bz.spc`, once checked** |
-| BZ reaction | Field, Noyes, "Oscillations in chemical systems. IV", *J. Chem. Phys.* 60, 1877-1884 (1974). [doi](https://doi.org/10.1063/1.1681288) | no | The simplified version, the Oregonator |
-| BZ reaction | [Wikipedia, "Oregonator"](https://en.wikipedia.org/wiki/Oregonator) | search | What we actually used for the steps |
-| Predation | Lotka, "Undamped oscillations derived from the law of mass action", *J. Am. Chem. Soc.* 42, 1595-1599 (1920). [doi](https://doi.org/10.1021/ja01453a010) | no | The reactions in `predation.spc`, written from general knowledge |
-| Reaction rates | Johnson, Goody, "The original Michaelis constant: translation of the 1913 Michaelis-Menten paper", *Biochemistry* 50, 8264-8269 (2011). [doi](https://doi.org/10.1021/bi201284u) | no | The equation, from general knowledge |
-| Random simulation | Gillespie, "Exact stochastic simulation of coupled chemical reactions", *J. Phys. Chem.* 81, 2340-2361 (1977). [doi](https://doi.org/10.1021/j100540a008) | no | For comparison: our engine works in ticks, not Gillespie's way |
-| Space | Miyauchi and others, "pSpatiocyte", 2016. [arXiv:1605.03726](https://arxiv.org/abs/1605.03726) | search | Another simulator with 12 close-packed neighbours |
-| Space | Iber, Vetter, "3D organisation of cells in pseudostratified epithelia", *Front. Phys.* 10, 898160 (2022). [doi](https://doi.org/10.3389/fphy.2022.898160) | abstract, **which doesn't mention six neighbours**; that came from search | Cells in sheets average about six neighbours |
+| Field 2007 | Field, "Oregonator", *Scholarpedia* 2(5), 1386. [doi](https://doi.org/10.4249/scholarpedia.1386). Reviewed, and by one of the model's authors | text | The five steps of the BZ reaction, with real rates |
+| Zhabotinsky 2007 | Zhabotinsky, "Belousov-Zhabotinsky reaction", *Scholarpedia* 2(9), 1435. [doi](https://doi.org/10.4249/scholarpedia.1435). By the chemist who made it widely known | text | How a cycle goes, waves, closed and open beakers |
+| Field 1972 | Field, Kőrös, Noyes, "Oscillations in chemical systems. II", *J. Am. Chem. Soc.* 94, 8649-8664. [doi](https://doi.org/10.1021/ja00780a001) | no, paywalled | The first full explanation. Credit it through Field 2007 |
+| Field 1974 | Field, Noyes, "Oscillations in chemical systems. IV", *J. Chem. Phys.* 60, 1877-1884. [doi](https://doi.org/10.1063/1.1681288) | no, paywalled | The first Oregonator. Credit it the same way |
+| Vanag 2004 | Vanag, "Waves and patterns in reaction-diffusion systems", *Physics-Uspekhi* 47, 923-941. [doi](https://doi.org/10.1070/PU2004v047n09ABEH001742) | text, in part | Wave speed (page 924) |
+| Lotka 1920 | Lotka, "Undamped oscillations derived from the law of mass action", *J. Am. Chem. Soc.* 42, 1595-1599. [doi](https://doi.org/10.1021/ja01453a010), out of copyright | text | The reactions in `predation.spc` |
+| Lotka 1920b | Lotka, "Analytical note on certain rhythmic relations in organic systems", *PNAS* 6, 410-415. [doi](https://doi.org/10.1073/pnas.6.7.410), PMC1084562 | no | Probably the paper that first speaks of living things. Read it before saying so |
+| Briggs 1925 | Briggs, Haldane, "A note on the kinetics of enzyme action", *Biochem. J.* 19, 338-339. [doi](https://doi.org/10.1042/bj0190338) | no; through Michel 2013 | The form of the equation that we use |
+| Michel 2013 | Michel, Ruelle, "Twelve competing ways to recover the Michaelis-Menten equation …", *J. Math. Chem.* 51, 2271-2284. [arXiv:1312.5468](https://arxiv.org/abs/1312.5468) | text, in part | The equation and its constant (section 3) |
+| Johnson 2011 | Johnson, Goody, "The original Michaelis constant: translation of the 1913 Michaelis-Menten paper", *Biochemistry* 50, 8264-8269. [doi](https://doi.org/10.1021/bi201284u), PMC3381512 | no | History only |
+| Chew 2018 | Chew and others, "Reaction-diffusion kinetics on lattice at the microscopic scale", *Phys. Rev. E* 98, 032418. [doi](https://doi.org/10.1103/PhysRevE.98.032418), [arXiv:1805.12311](https://arxiv.org/abs/1805.12311) | text, in part | How often particles meet again in close-packed layers |
+| Chew 2019 | The same authors, "Surface reaction-diffusion kinetics on lattice at the microscopic scale", *Phys. Rev. E* 99, 042411. [doi](https://doi.org/10.1103/PhysRevE.99.042411), [arXiv:1811.07119](https://arxiv.org/abs/1811.07119) | text, in part | The same on a sheet of hexagons |
+| Miyauchi 2016 | Miyauchi, Iwamoto, Arjunan, Takahashi, "pSpatiocyte: a parallel stochastic method for particle reaction-diffusion systems". [arXiv:1605.03726](https://arxiv.org/abs/1605.03726) | text, in part | A simulator whose places have 12 close-packed neighbours |
+| Iber 2022 | Iber, Vetter, "3D organisation of cells in pseudostratified epithelia", *Front. Phys.* 10, 898160. [doi](https://doi.org/10.3389/fphy.2022.898160) | text, in part | Cells in sheets average close to six neighbours (Fig. 2B, and the text beside it) |
+| Gillespie 1977 | Gillespie, "Exact stochastic simulation of coupled chemical reactions", *J. Phys. Chem.* 81, 2340-2361. [doi](https://doi.org/10.1021/j100540a008) | no, paywalled | For comparison: our engine works in ticks, not Gillespie's way |
 
 The original project's own sources are in `reference/documentation/dissertation/references.bib` (not in git). They haven't been checked.
 
@@ -107,19 +114,59 @@ Lin 2014 also gives checks we haven't built in: rings of mixed mimics switch wit
 - *Which amounts of KaiA and KaiB work in a test tube?* Lin 2014's Fig. 4E plots measured periods against KaiA: its own, and those of Nakajima, Ito and Kondo (2010). Our predictions haven't been compared with it. **This is the best next test, as it needs no new source.**
 - *Do rings swap KaiC with each other?* Byrne 2014 says so, and that it helps them keep in step. Our ring equations leave it out.
 
+## The BZ reaction
+
+**The steps are right.** All five of ours are steps (a) to (e) of Field 2007: `start`, `brake`, `burst`, `limit`, `reset`, in that order. Our bromomalonate stands for its P (two waste products) and its B (the fuel for `reset`).
+`pump` isn't one of them. It stands for a flow reactor, in which the real oscillations go on for as long as it is fed (Zhabotinsky 2007).
+
+**What differs from the real reaction**
+- *Speeds are much closer together.* By rough working from the numbers of enzymes, Field's ε is about 0.2 here and 0.0099 in reality, ε' about 0.03 and 0.00002, and q about 0.003 and 0.00008.
+  So our bursts are gentler, and ticks don't stand for seconds. Don't compare the period with a real one.
+- *More cerium changes colour.* At the height of a burst 73 to 87% of ours has changed (12 bursts, seeds 1 to 3). In Field 2007 it is only about 20%, as in experiments.
+- *Bromide returned for each burst,* Field's f, is 1 in `bz.spc` and 2 in `bz_waves.spc`. The real range is 0 to 3, and it is adjusted to fit, not known. With a slow `reset`, the mixture swings for f from 0.5 to 2.4 and
+  can rest near the edges. That fits 2 giving a mixture at rest in our waves, but we haven't mapped where our own edges are.
+- *A closed beaker stops after 1 to 4 bursts.* A real one can give up to several thousand (Zhabotinsky 2007), as it starts with far more fuel.
+- The Oregonator itself isn't exact: Zhabotinsky 2007 says that it gets the shape of the swings and the conditions for them wrong.
+
+**Waves.** Our three claims now have sources. Speed goes with the square root of movement over the time that a burst takes to double (Vanag 2004). Waves that meet destroy each other, because of the resting zone behind each, and
+broken ones curl into spirals (Zhabotinsky 2007).
+
+## Predation
+
+**The reactions are Lotka's.** Lotka 1920 has one substance that makes more of itself from an endless supply, and a second that makes more of itself from the first and decays. In its general form (its equation 6), only part of what is eaten becomes more of the
+eater. That is our 1 in 2 chance that a wolf breeds. The paper is about chemicals and mentions living things only at the end, so don't cite it for wolves and sheep.
+
+**Don't repeat its claim about the period.** Lotka 1920 says that the period doesn't depend on how large the swings are, as 2π / √(growth x decay). That holds only for small swings. Solving the
+equations with both rates at 0.04 gives 157 ticks for small swings, as the formula says, but 165 when prey start at twice the balance, and 224 at five times. Ours come from solving the rules in full (193 to 194 ticks), not from the formula.
+
+**Ours isn't pure Lotka-Volterra:** grass can run short, and each enzyme does one thing in a tick.
+
+## Reaction rates
+
+**Our equation is Briggs and Haldane's.** Michel 2013 (equation 2d) gives the constant as (release + react) / bind. Ours is `r x V / b`, with `r = c + (1 - c)u`, which is the same thing in ticks: react or, failing that, release.
+The 1913 paper assumed that binding settles much faster than the reaction, so its constant was release / bind. Say "Michaelis-Menten equation, in Briggs and Haldane's form".
+
+**Its limit:** substrate must be plentiful beside the enzyme. Ours has 500 to 50. The program has a second limit of its own, that substrate must be scarce beside places, which comes from ticks and has no counterpart there.
+
+## Space
+
+**Our figures for repeated meetings agree with published theory,** which we hadn't seen when we derived them ([table](configuration.md#how-big-a-place-should-be)).
+- *On a sheet,* Chew 2019 (equation 33) implies that each time places become four times as many, repeats rise by √3 / 2π x ln 4, over the 0.96 chance of moving: 0.40. Ours rise by 0.29, 0.39 and 0.40.
+- *In layers,* Chew 2018 has a 0.256 chance of ever returning to a place. That implies 0.40 repeats in an endless volume. Ours are 0.27, 0.28, 0.31 and 0.33 for 64, 512, 1,728 and 4,096 places, still rising slowly.
+  So "about 0.3" is right for those sizes, not a limit.
+
+**Both arrangements have precedents.** Spatiocyte uses close-packed places with 12 neighbours (Miyauchi 2016), and Chew 2019 finds that a triangular grid, which is our hexagons, needs less correction than squares on a membrane. In one respect they differ from us: their places hold one molecule each,
+while ours hold several.
+
 ## Other features
 
 | Feature | Rests on | Still to find before documenting it |
 |---|---|---|
-| Rates by volume, `hold` and `release` | Our own derivations, checked against exact calculations (`tests/exact.py`) | Read a source for Michaelis-Menten and for its limits |
+| Rates by volume, `hold` and `release` | Our own derivations, checked against exact calculations (`tests/exact.py`) | Nothing |
 | Mass and energy springs | The user's design: energy as springs of fixed mass. Proteins storing energy by shape is general knowledge here | A source for energy held in a protein's shape |
 | Cost of computing (NAND) | Derived (`spikes/nand_energy_cost.py`) | Landauer and Bennett are the usual sources on the least energy computing needs. Neither has been read |
-| Hexagons and close-packed layers | Our measurements of roundness, from scripts that weren't kept. The numbers are in PLAN.md, Phase 5 | Rerun if quoted; read Iber 2022 and pSpatiocyte properly |
-| Movement and reaction rates in space | Derived, and checked in the engine (`spikes/place_size.py`) | A source for how often diffusing particles meet, on a sheet and in a volume |
+| Roundness of hexagons and layers | Our measurements, from scripts that weren't kept. The numbers are in PLAN.md, Phase 5 | Rerun if quoted |
 | Membranes and channels | Derived. The biology is general knowledge | A textbook source |
-| Predation | Lotka's reactions. The amounts were chosen to give cycles; their length and averages were then derived | Read Lotka 1920 |
-| BZ pulses | The five steps of the simplified explanation. Amounts were chosen to give pulses, and **are not real rates**, so ticks don't stand for seconds | Read Field 1972 and 1974, and check each step |
-| BZ waves | Speed goes with the square root of movement: general knowledge | A source for wave speed, and for what sets the rest between waves |
 | Engines | Two, compared with exact chances (`tests/test_agreement.py`) | Nothing outside |
 
 ## Finding older work
