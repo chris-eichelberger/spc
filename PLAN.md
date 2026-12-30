@@ -282,7 +282,8 @@ rhythm comes from particles reacting, it recovers from any start, and it stops w
 [docs/results-since-2009.md](docs/results-since-2009.md#oscillator) has the measurements, and why a calculation from averages is 11% off.
 - *Waves (done):* unstirred, on a sheet of hexagons, it rests until something sets off a round wave (`programs/bz_waves.json`,
   [measurements](docs/results-since-2009.md#waves)). Spirals haven't been tried, and need a larger sheet.
-- *A second oscillator worth trying:* KaiABC, a daily clock of [three proteins and ATP](https://pubmed.ncbi.nlm.nih.gov/17916691/), with energy springs as the ATP.
+- *A second oscillator (done 2026-12-30):* KaiABC, a daily clock of three proteins (`programs/kai.json`, [measurements](docs/results-since-2009.md#a-protein-clock)). With
+  published rates and nothing fitted, it keeps time, and stops with too much KaiA or too little KaiB, as it should. Energy springs as its ATP remain to be tried.
 
 **Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one
 window with a fixed number of particles, as in 2009. Adding enzyme pushed substrate out of the window, so more
@@ -768,6 +769,8 @@ now the default. On one core, over up to 400 ticks, in ms per tick:
 
 - The other six programs run 3 to 24 times as fast. It gains least where most turns must be taken, as in `nand` and `tsp`.
 - A trial first reported 69 times for `bz_waves`. That was over its calm opening ticks only.
+- Conditions such as `x == 1 and chance(1, 3)` were worked out afresh in every turn. Since 2026-12-30 the first part is settled in advance, which made
+  `kai` 16 times as fast.
 - Arrow was considered too, but its arrays are made to be read, not changed in every tick.
 - The fast engine keeps its own exact counts and ignores the [storage interface](#storage), so a capped sample would need its own version there.
 

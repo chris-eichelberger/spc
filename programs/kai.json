@@ -1,0 +1,69 @@
+{
+  "enzymes": "kai.spc",
+  "seed": 1,
+  "ticks": 6000,
+  "places": 100,
+  "observe_every": 10,
+  "conserve_mass": true,
+  "constants": {
+    "none_to_t": 9582,
+    "t_to_both": 4258,
+    "both_to_s": 6200,
+    "s_to_none": 2200,
+    "t_to_none": 4200,
+    "t_to_none_atp": 5797,
+    "both_to_t": 3460,
+    "s_to_both": 10114,
+    "none_to_s": 1065,
+    "swap": 1000000,
+    "spend": 63235,
+    "kaiA": 191,
+    "kaiB": 1030
+  },
+  "infuse": [
+    {
+      "copies": 1000,
+      "particles": [
+        "kaiC(0, 0, 0, free())"
+      ]
+    },
+    {
+      "copies": "$kaiA",
+      "particles": [
+        "kaiA()"
+      ]
+    },
+    {
+      "copies": "$kaiB",
+      "particles": [
+        "kaiB()"
+      ]
+    }
+  ],
+  "observe": [
+    {
+      "name": "no phosphate",
+      "count": "kaiC(0, 0, ...)"
+    },
+    {
+      "name": "t only",
+      "count": "kaiC(1, 0, ...)"
+    },
+    {
+      "name": "both",
+      "count": "kaiC(1, 1, ...)"
+    },
+    {
+      "name": "s only",
+      "count": "kaiC(0, 1, ...)"
+    },
+    {
+      "name": "fresh ATP",
+      "count": "kaiC(_, _, 1, _)"
+    },
+    {
+      "name": "free KaiA",
+      "count": "kaiA()"
+    }
+  ]
+}

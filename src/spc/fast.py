@@ -40,6 +40,7 @@ from spc.rules import (
     BOUND,
     CONSUME,
     CONSUME_ONE,
+    Binary,
     Call,
     Equals,
     Expr,
@@ -159,6 +160,8 @@ def odds(when: Expr | None, values: Values, rng: random.Random) -> float | None:
             if tries <= 0:
                 raise Failed(f"chance out of {tries}")
             return min(max(wins / tries, 0.0), 1.0)
+        case Binary("and", left, right) if not has_chance(left):
+            return odds(right, values, rng) if integer(left, values, rng) else 0.0
     return None if has_chance(when) else float(integer(when, values, rng) != 0)
 
 

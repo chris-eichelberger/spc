@@ -42,6 +42,11 @@ CASES = {
         consume A(x) when chance(1, 3) emit B(x) when chance(x, 2) emit C() when x == 0 emit D()""",
         {"try()": 3, "A(0)": 1, "A(1)": 2, "A(2)": 1},
     ),
+    "chances on a condition": Case(
+        """enzyme try(): consume A(x)
+        when x == 1 and chance(1, 3) emit B(x) when x and chance(x, 4) emit C()""",
+        {"try()": 3, "A(0)": 1, "A(1)": 2, "A(2)": 1},
+    ),
     "going back": Case(
         "enzyme join(): consume A(x) B(x, y) A(y) emit C(x, y)",
         {"join()": 2, "A(0)": 1, "A(1)": 2, "A(2)": 1, "B(0, 1)": 1, "B(1, 1)": 1, "B(2, 0)": 1},

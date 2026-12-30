@@ -1,6 +1,7 @@
 """The example programs, checked against plain Python."""
 
 import itertools
+import json
 import random
 import re
 from collections import Counter
@@ -23,6 +24,7 @@ CONSTANTS = {
     "breeding_chance_wolf": 100,
     "speed": 1000,
     "bind": 500, "react": 20, "release": 30, "break_down": 300,
+    **json.loads((ROOT / "programs/kai.json").read_text())["constants"],
 }  # fmt: skip
 
 
@@ -64,7 +66,7 @@ def test_all_programs_are_present_and_survive_a_round_trip() -> None:
         assert parse_program(format_program(rules)) == rules
     assert counts == {
         "bz": 6, "bz_waves": 6, "cell": 1, "channel": 2,
-        "fibonacci": 2, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
+        "fibonacci": 2, "kai": 3, "kinetics": 1, "michaelis_menten": 1, "nand_chain": 1,
         "nand_cofactor": 1, "nand_nor": 2, "predation": 4, "tsp": 3,
         "two_cells": 2,
     }  # fmt: skip

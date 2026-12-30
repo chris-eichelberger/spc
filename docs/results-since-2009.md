@@ -307,6 +307,57 @@ uv run spc run programs/bz_waves.json
 uv run python spikes/bz_waves_map.py
 ```
 
+## A protein clock
+
+New since 2009. Cyanobacteria tell the time of day with three proteins, KaiA, KaiB and KaiC, which keep time even in a test tube.
+`programs/kai.json` has 1,000 KaiC. Each gains and loses phosphate at two sites in a fixed order. KaiA drives this forwards. Late in the cycle
+KaiB traps KaiA on KaiC, which holds back those behind until the rest have finished, so they start again together.
+
+**Nothing is fitted here.** The rates come from [Rust and others, 2007](https://pubmed.ncbi.nlm.nih.gov/17916691/), who fitted them to
+experiments, as reprinted in [Table S1 of a 2025 paper](https://arxiv.org/abs/2507.20750). Solving their equations gives the periods that paper reports:
+
+| Hours in a cycle | Reported | Their equations | As the program works |
+|---|---:|---:|---:|
+| As they are | 21 | 20.7 | 22.7 |
+| First two steps at 0.56 of their speed | 30 | 30.4 | stops |
+| First two steps at 1.5 times | 17 | 17.8 | 19.6 |
+| KaiA has half its effect at 0.35 µM, not 0.43 | 24 | 23.9 | 26.2 |
+| At 0.60 µM | 18 | 18.1 | 19.7 |
+
+The program differs from the equations in two ways. Two fitted rates fall just below zero with much KaiA, which no reaction can do, so they stop at zero. And KaiA has no formula for
+its effect: it gives KaiC fresh ATP, which is then spent. That leads to the same formula, but with a delay, and the delay is why the last column is longer.
+
+**It keeps time.** The period is 24.2 hours (standard error 0.2), and single cycles vary by 3. A separate simulation of the rules, sharing no code with the engine, gives 23.9
+(0.2). *Being near 24 is luck, not evidence.* About 1 to 1.5 hours of it comes from the length of a tick, which is 0.02 hours: a protein that has reacted sits out the rest of
+its tick. With ticks half as long the period is 23.2 (0.4).
+
+**It needs the right amounts,** as the equations say. Swings are in the share of KaiC with any phosphate:
+
+| KaiA, µM (with 3.4 KaiC, 3.5 KaiB) | Equations: swing | Hours | Engine: swing | Hours |
+|---:|---:|---:|---:|---:|
+| 0.6 | stops | | 0.12 | 20 |
+| 0.8 | stops | | 0.16 | 20 |
+| 1.0 | 0.27 | 15.8 | 0.24 | 18.3 |
+| 1.3 (as in the program) | 0.41 | 22.7 | 0.38 | 23.4 |
+| 1.5 | 0.42 | 32.8 | 0.38 | 39 |
+| 1.8 | stops | | 0.03 | |
+
+- *With too much KaiA* it can't all be trapped, so nearly every KaiC keeps its phosphate. The same happens with little KaiB (0.5 µM) or none.
+- *With too little* the equations swing a few times and settle. Here chance keeps setting them off again, so there is an irregular wobble. The rules alone wobble as
+  much (0.12 and 0.17).
+
+**Left out, or unsure:**
+- Rings of six KaiC. Here each acts on any neighbour in its place, and they don't stay together.
+- ATP is only marked as fresh or spent, so the run doesn't show what the clock costs in energy.
+- How fast KaiC really swaps its ATP. Here every meeting with KaiA does it. That KaiA's published effect comes from this swap is my reading, not theirs.
+- The published equations ignore KaiB, so its amount was only tested as plenty, little and none.
+- Some papers on measured amounts couldn't be read, so the range that works in a test tube isn't compared here.
+
+```bash
+uv run spc run programs/kai.json
+uv run python spikes/kai_clock.py
+```
+
 ## How far to trust the 2009 numbers
 
 Java wasn't available, so the original was never run again. Its faults were found by reading the code and by imitating
