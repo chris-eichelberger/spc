@@ -344,7 +344,7 @@ Taking it off puts the unit back on ADP, which [real KaiC is reported to do](htt
 | Hours in a cycle | 25.5 | 35.0 | about 24 |
 | Stops when ATP in the water falls below | 80 to 85% | 80 to 85% | still going at the lowest tested |
 
-The measured totals are second-hand, as quoted in [a 2016 model](https://arxiv.org/abs/1612.02715). The chance of swapping also changed, from 0.5 to 0.25, as explained below.
+The measured totals are from [Terauchi and others, 2007](https://doi.org/10.1073/pnas.0706292104), as quoted in [a 2016 model](https://arxiv.org/abs/1612.02715). The chance of swapping also changed, from 0.5 to 0.25, as explained below.
 - *The cost is better.* It is near the measured total when the clock runs, and no longer almost nothing without KaiA. With KaiA alone it is still too high.
 - *The period is worse.* Waiting for the second part adds a delay. The 2007 rates were fitted without one, so they may make up for it already. The 2013 paper uses the same rates,
   with KaiB binding more slowly still, and its own cycle takes 26.9 hours. See [below](#what-the-2013-model-adds).
@@ -360,7 +360,7 @@ The measured totals are second-hand, as quoted in [a 2016 model](https://arxiv.o
 
 - *The second part* lets the clock survive with less ATP. *ADP slowing only the adding* keeps the period steady. The real clock needs both.
 - The 2013 paper measured that ADP slows adding phosphate, but leaves its removal alone. In this program ADP also speeds up removal, because swapping ATP is all that KaiA does. So **that is wrong**, and KaiA must do
-  something more to KaiC. That swapping was all of its effect was my reading, not a published claim.
+  something more to KaiC. KaiA is [reported to cause the swap](https://doi.org/10.1073/pnas.1319353111), but that this is all of its effect was my reading, not a published claim.
 - None of the four lasts to 50% ATP, as the 2013 model does. That is because in it each KaiC traps more KaiA.
 
 **Two choices were free.**
@@ -424,36 +424,44 @@ uv run python spikes/kai_2013.py
 
 ### Rings of six
 
-Also equations only. KaiC works in rings of six. Here six KaiB bind a ring at once, as [reported](https://pmc.ncbi.nlm.nih.gov/articles/PMC6769508/), at the measured 0.133 an hour, and the ring then has room for 12 KaiA. So there are only 2 for
-each KaiC, with which single KaiC stop. The phosphate rates are still those of 2007, ADP slows only adding phosphate, and KaiA has its published effect at once, with no delay.
+Also equations only. KaiC works in rings of six. Six KaiB bind a ring [at once](https://pmc.ncbi.nlm.nih.gov/articles/PMC6769508/), at the measured 0.133 an hour, and the ring then has room for 12 KaiA, so only 2 for each KaiC. The phosphate rates are still those of 2007,
+ADP slows only adding phosphate, and KaiA has its published effect at once, with no delay.
 
-**The clock can run, if a few KaiC speak for the whole ring.** As in the 2013 model, KaiC with the last phosphate count towards binding KaiB, whether or not they also have the first, but only those with the last alone make the ring trap KaiA.
-Hours in a cycle, by how many of the six it takes:
+**What is measured.** [Lin and others, 2014](https://pubmed.ncbi.nlm.nih.gov/25197081/), mixed different KaiC in the same rings. They found that a ring switches as a whole, between a shape that KaiA can act on and one that KaiB can bind. KaiC with only the last phosphate push it
+towards KaiB, and those with only the first push it towards KaiA. The push is an energy, in units of kT. Here the four energies come only from their 15 measurements of binding and of KaiA's effect:
 
-| To bind KaiB | To trap KaiA | All ATP | 90% | 75% | 60% | 50% |
-|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 2 | 22.0 | 20.9 | 19.4 | 18.4 | stops |
-| 2 | 1 | 21.4 | 20.5 | 19.2 | 17.8 | 17.3 |
-| 2 | 2 | 24.2 | 23.5 | 22.5 | 21.8 | 22.2 |
-| 3 | 1 | 22.8 | 22.1 | 21.3 | stops | stops |
-| 3 | 2 | 26.8 | 26.4 | 26.0 | 26.8 | stops |
-| 4 | 2 | 31.4 | 31.9 | 34.2 | stops | stops |
+| Phosphate on KaiC | From the measurements (two thirds of the likely range) | As the paper chose them |
+|---|---:|---:|
+| Neither | 1.5 (1.1 to 2.4) | 1 |
+| First only | 4.6 (3.4 to 5.4) | 3 |
+| Both | -2.2 (-4.8 to -0.8) | -1 |
+| Last only | -3.0 (-4.3 to -2.4) | -4 |
 
-- *Two or three to bind and two to trap* do best: 24 to 27 hours, and within 3 to 10% of that down to 60% ATP. The real clock keeps within 5%, down to 25% ATP.
-- *It isn't a prediction of 24 hours.* The two numbers weren't measured, and other choices give 19 to 50 hours, or stop. If it takes three to trap, it always stops.
-- *This explains the 5* in the 2013 model. Each KaiC that makes a ring trap KaiA accounts for up to 6 of them when two do it.
+They chose theirs so that the clock takes about 24 hours over a wide range of KaiA. That the two agree this well supports the mechanism.
 
-**Other rules do worse.**
-- *Only KaiC with the last phosphate alone count.* With one of the six enough, it takes 29.8 hours, but only 20.3 at half the ATP. With three, as in [an earlier model of rings](https://arxiv.org/abs/1405.3586), it stops, though that model let KaiB bind faster.
-- *KaiC with the first phosphate alone count against.* It always stops.
-- *Rings that swap KaiC* now and then (0.1 an hour) change little. At 1 an hour, the cycle doubles.
+**So the period is a prediction: about 28 hours.** With 120 likely sets of energies:
 
-These hold for any starting state that was tried. If KaiB never binds, the rings follow the equations for single KaiC exactly, as they should.
+| ATP in the water | KaiA, µM | Sets that run | Hours in a cycle (two thirds of those that run) | With the paper's energies |
+|---:|---:|---:|---:|---:|
+| all | 0.5 | 55% | 27 (23 to 31) | 23.9 |
+| all | 1.3 | 64% | 28 (24 to 34) | 27.1 |
+| all | 2 | 48% | 29 (25 to 36) | 27.7 |
+| all | 2.5 | 4% | 29 (25 to 33) | 28.5 |
+| 75% | 1.3 | 47% | 31 (26 to 36) | 27.5 |
+| 60% | 1.3 | 8% | 34 (28 to 38) | 28.2 |
+| 50% | 1.3 | 2% | 28 | stops |
 
-**What would decide it** is how many KaiC a ring needs, which [Lin and others, 2014](https://pubmed.ncbi.nlm.nih.gov/25197081/) measured with mixed rings. I haven't been able to read it.
+- *It allows 24 hours but doesn't insist on it,* and a third of the likely sets don't run at all. The measurements aren't sharp enough to say more.
+- *The period barely depends on KaiA,* from 0.5 to 2 µM. That was the trouble with single KaiC, whose period went from 23 to 34 hours between 0.8 and 1.3.
+- *A shortage of ATP still stops it* below about 60%, where the real clock goes on at 25%. The period does stay steady until then.
+- *One rule is an assumption:* that a ring lets KaiB go when none of its KaiC has the last phosphate, as the 2013 model assumes for single KaiC. If rings let go slowly instead (0.1 an hour, when in KaiA's shape), it makes little difference. If quickly (1 an hour), the clock stops.
+- *Some points were read off graphs,* and I haven't seen the paper's supplement, with its exact equations.
+
+**An earlier try was wrong.** Before reading the 2014 paper I tried simple rules, such as "a ring binds KaiB once two of its KaiC have the last phosphate". Some gave 24 to 27 hours, but only if KaiC with the first phosphate didn't count against KaiB. The measurements say that they do.
+With whole-number rules, that always stopped the clock. A gradual switch doesn't. `spikes/kai_rings.py` still has those rules.
 
 ```bash
-uv run python spikes/kai_rings.py
+uv run python spikes/kai_switch.py
 ```
 
 ### Running it
