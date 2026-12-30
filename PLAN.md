@@ -327,7 +327,8 @@ space adds more ways to gain or lose particles.
 - *Conserving is a choice for each program,* through `conserve_mass` and `conserve_energy`, checked on every reaction. Use both in any
   program that claims to model real biology. Correcting predation showed what goes unnoticed without them: 60% of
   its hunts created energy.
-- *Computing is free by default.* A program about an algorithm need not pay, and paying fairly wouldn't change its answer.
+- *Computing is free by default.* A program about an algorithm need not pay, and paying fairly wouldn't change its answer. That is a
+  convenience: physics sets [a small least cost](docs/research-notes.md#the-cost-of-computing) for forgetting a bit.
 - *A rule that does charge for computing should charge for each switch, the same in both directions.* A one-sided cost makes the
   answer depend on the energy supply. Use one only if that is what you are studying. Real cells often do work that way.
 
@@ -419,8 +420,8 @@ Sixty runs for each supply. Fibonacci had up to 600 ticks and TSP up to 100:
 place. Both are fair while spares are plentiful.
 
 **Energy as tension (built).** `energy(n)` is a spring holding n units. Like an integer, it weighs the same
-whatever n is, because winding a spring changes its shape and not its parts. Proteins do store energy this way, in
-strained shapes. So `sheep(energy(30))` and `sheep(energy(4))` both weigh 3, and differ only in energy.
+whatever n is, because winding a spring changes its shape and not its parts. Some proteins do store energy this way, such as
+titin in muscle, though motor proteins seem not to ([sources](docs/research-notes.md#energy-springs)). So `sheep(energy(30))` and `sheep(energy(4))` both weigh 3, and differ only in energy.
 
 Why not let every integer be energy? A plain integer is only a record: changing `query(5)` to `query(4)` releases
 nothing. The label `energy` marks the numbers that must be paid for.

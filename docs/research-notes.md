@@ -53,6 +53,15 @@ Authors, titles and DOIs were checked against PubMed, arXiv or Crossref on 2026-
 | Chew 2019 | The same authors, "Surface reaction-diffusion kinetics on lattice at the microscopic scale", *Phys. Rev. E* 99, 042411. [doi](https://doi.org/10.1103/PhysRevE.99.042411), [arXiv:1811.07119](https://arxiv.org/abs/1811.07119) | text, in part | The same on a sheet of hexagons |
 | Miyauchi 2016 | Miyauchi, Iwamoto, Arjunan, Takahashi, "pSpatiocyte: a parallel stochastic method for particle reaction-diffusion systems". [arXiv:1605.03726](https://arxiv.org/abs/1605.03726) | text, in part | A simulator whose places have 12 close-packed neighbours |
 | Iber 2022 | Iber, Vetter, "3D organisation of cells in pseudostratified epithelia", *Front. Phys.* 10, 898160. [doi](https://doi.org/10.3389/fphy.2022.898160) | text, in part | Cells in sheets average close to six neighbours (Fig. 2B, and the text beside it) |
+| Hwang 2019 | Hwang, Karplus, "Structural basis for power stroke vs. Brownian ratchet mechanisms of motor proteins", *PNAS* 116, 19777-19785. [doi](https://doi.org/10.1073/pnas.1818589116) | text, in part | **Against** the idea that motor proteins store energy as springs; the energy of ATP |
+| Rivas-Pardo 2016 | Rivas-Pardo and others, "Work done by titin protein folding assists muscle contraction", *Cell Rep.* 14, 1339-1347. [doi](https://doi.org/10.1016/j.celrep.2016.01.025), PMC4865255 | abstract | A protein that does store energy |
+| Landauer 1961 | Landauer, "Irreversibility and heat generation in the computing process", *IBM J. Res. Dev.* 5, 183-191. [doi](https://doi.org/10.1147/rd.53.0183) | no; through Bennett 2003 | The least energy that forgetting a bit needs |
+| Bennett 1982 | Bennett, "The thermodynamics of computation - a review", *Int. J. Theor. Phys.* 21, 905-940. [doi](https://doi.org/10.1007/BF02084158) | no; through Bennett 2003 | The same, and computing without a least cost |
+| Bennett 2003 | Bennett, "Notes on Landauer's principle, reversible computation, and Maxwell's demon", *Stud. Hist. Phil. Mod. Phys.* 34, 501-510. [doi](https://doi.org/10.1016/S1355-2198%2803%2900039-X), [arXiv:physics/0210005](https://arxiv.org/abs/physics/0210005) | text, in part | Both ideas, by one of their authors |
+| Ouldridge 2017 | Ouldridge, Govern, ten Wolde, "Thermodynamics of computational copying in biochemical systems", *Phys. Rev. X* 7, 021004. [doi](https://doi.org/10.1103/PhysRevX.7.021004), [arXiv:1503.00909](https://arxiv.org/abs/1503.00909) | text, in part | What copying a bit costs a cell |
+| Mehta 2016 | Mehta, Lang, Schwab, "Landauer in the age of synthetic biology", *J. Stat. Phys.* 162, 1153-1166. [doi](https://doi.org/10.1007/s10955-015-1431-6), [arXiv:1505.02474](https://arxiv.org/abs/1505.02474) | abstract | A review of what cells buy with energy |
+| OpenStax Biology | *Biology 2e*, sections [5.2](https://openstax.org/books/biology-2e/pages/5-2-passive-transport), [5.3](https://openstax.org/books/biology-2e/pages/5-3-active-transport) and [6.4](https://openstax.org/books/biology-2e/pages/6-4-atp-adenosine-triphosphate) | text, in part | Membranes, channels, pumps, ATP |
+| OpenStax Anatomy | *Anatomy and Physiology 2e*, sections [10.2](https://openstax.org/books/anatomy-and-physiology-2e/pages/10-2-skeletal-muscle) and [24.2](https://openstax.org/books/anatomy-and-physiology-2e/pages/24-2-carbohydrate-metabolism) | text, in part | Nerve and muscle; how a cell traps glucose |
 | Gillespie 1977 | Gillespie, "Exact stochastic simulation of coupled chemical reactions", *J. Phys. Chem.* 81, 2340-2361. [doi](https://doi.org/10.1021/j100540a008) | no, paywalled | For comparison: our engine works in ticks, not Gillespie's way |
 
 The original project's own sources are in `reference/documentation/dissertation/references.bib` (not in git). They haven't been checked.
@@ -158,15 +167,46 @@ The 1913 paper assumed that binding settles much faster than the reaction, so it
 **Both arrangements have precedents.** Spatiocyte uses close-packed places with 12 neighbours (Miyauchi 2016), and Chew 2019 finds that a triangular grid, which is our hexagons, needs less correction than squares on a membrane. In one respect they differ from us: their places hold one molecule each,
 while ours hold several.
 
+## Energy springs
+
+**Only some proteins are springs.** Titin, in muscle, stores energy by unfolding, and gives back up to 105 zJ as it folds (Rivas-Pardo 2016), about 25 kT. But Hwang 2019 finds no such spring in the motor proteins kinesin and myosin, and argues that
+one would hardly fit: bending far enough to hold the energy would be no larger than the jostling of heat. So don't write that "proteins store energy in strained shapes" as a general rule. Say that a spring is our picture for energy that a particle carries, by shape or by chemistry.
+
+**The better match is ATP,** as the free `energy(1)`. Hydrolysing one gives 20 to 25 kT in a cell (Hwang 2019). OpenStax Biology 6.4 has about 14 kcal/mol, which is 24 kT. So one unit can be read as about one ATP, and titin's figure is about the same size.
+
+**Simplified:** ATP and ADP differ by a phosphate, so they don't weigh the same as our `energy(1)` and `energy(0)` do. And our reactions run one way, while real ones can also run backwards.
+
+## The cost of computing
+
+**Computing can't be quite free.** Forgetting a bit that could have been 0 or 1 must release at least kT ln 2 of heat, about 0.7 kT (Landauer 1961, in Bennett 2003). NAND forgets: it replaces one of its two wires and keeps the other. If the one kept is 0,
+the answer is 1 whatever the other was, so that is lost. So "computing is free by default" is a convenience, not physics. Say so in the documentation.
+- *How large is it?* With 0.618 ones, a reaction forgets 0.25 kT on average, by our own working. It is 0.67 kT if nothing is made of the link between the new wire and the one kept, as when they drift apart. One ATP is about 30 to 35 times kT ln 2,
+  so the unit that our NAND trial charges is far above the least.
+- *A way round it:* a computation that keeps a copy of its input can in principle run with no least cost (Bennett 2003). None of our programs does.
+
+**Paying for each switch is chemistry's rule, not Landauer's.** We recommend charging only when a value changes, which suits a cell: a site that already has a phosphate takes no more ATP. Landauer's least cost is for overwriting what isn't known, whether or not it changes.
+
+**Cells pay more than the least.** The usual way for a cell to copy a signal, adding and removing a phosphate, can't reach the lower bound however slowly it runs, though it comes fairly close unless it must be very accurate (Ouldridge 2017). Nobody has compared our NAND with this. It would be a good question
+once reactions can run backwards.
+
+## Membranes and channels
+
+**The rules are right.** What passes down a slope needs no energy, spreads until even, and goes through channels that open and close (OpenStax Biology 5.2). Moving against a slope takes energy (5.3), so it was right to leave one-way channels out until there is a pump.
+
+**`cell.spc`:** hexokinase adds a phosphate that "essentially traps the glucose in the cell" (OpenStax Anatomy 24.2). Real glucose needs a carrier protein to cross at all. Ours has a plain chance of crossing, which stands for many carriers that are never full.
+The phosphate costs an ATP, which the program already says it leaves out.
+
+**`channel.spc`:** acetylcholine opens a channel in its receptor, positive ions enter the muscle, and an enzyme then breaks it down so that the channel can't open again (OpenStax Anatomy 10.2).
+- *That channel starts the signal but isn't the main way in for sodium.* A second kind, opened by voltage, follows. So say that the program shows the first step.
+- *Voltage is left out everywhere.* In life, charge pulls ions as well as spreading does (OpenStax Biology 5.3), so real sodium doesn't stop at an even spread.
+
 ## Other features
 
 | Feature | Rests on | Still to find before documenting it |
 |---|---|---|
 | Rates by volume, `hold` and `release` | Our own derivations, checked against exact calculations (`tests/exact.py`) | Nothing |
-| Mass and energy springs | The user's design: energy as springs of fixed mass. Proteins storing energy by shape is general knowledge here | A source for energy held in a protein's shape |
-| Cost of computing (NAND) | Derived (`spikes/nand_energy_cost.py`) | Landauer and Bennett are the usual sources on the least energy computing needs. Neither has been read |
+| Constant mass, a fixed amount for each element | The user's design | Nothing |
 | Roundness of hexagons and layers | Our measurements, from scripts that weren't kept. The numbers are in PLAN.md, Phase 5 | Rerun if quoted |
-| Membranes and channels | Derived. The biology is general knowledge | A textbook source |
 | Engines | Two, compared with exact chances (`tests/test_agreement.py`) | Nothing outside |
 
 ## Finding older work
