@@ -14,6 +14,7 @@ second in KaiB's, so each shape has one of the two rates.
 
 import itertools
 import statistics
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from math import comb, factorial, prod
 
@@ -102,6 +103,32 @@ def leaving(
     return rate
 
 
+def moves(atp: float = 1) -> tuple[Series, Series]:
+    """How often each ring becomes each other: without KaiA, and what KaiA adds at full effect."""
+    many = len(RINGS)
+    without, added = np.zeros((many, many)), np.zeros((many, many))
+    for ring, ((start, end), (basal, effect)) in itertools.product(RINGS, RATES.items()):
+        if ring[start]:
+            here, there = PLACE[ring], PLACE[after(ring, start, end)]
+            weakened = atp if (start, end) in ADDING else 1
+            for table, rate in ((without, basal), (added, effect * weakened)):
+                table[there, here] += ring[start] * rate
+                table[here, here] -= ring[start] * rate
+    return without, added
+
+
+def swapping() -> Series:
+    """How rings change if each KaiC is swapped, once an hour, for one in a given state."""
+    many = len(RINGS)
+    swaps = np.zeros((4, many, many))
+    for ring, start, end in itertools.product(RINGS, range(4), range(4)):
+        if ring[start] and start != end:
+            here = PLACE[ring]
+            swaps[end, PLACE[after(ring, start, end)], here] += ring[start]
+            swaps[end, here, here] -= ring[start]
+    return swaps
+
+
 def model(
     energies: Series,
     *,
@@ -113,6 +140,8 @@ def model(
     leaves: tuple[float, float] | None = LEAVES,
     reaches: bool = True,
     first: tuple[float, float, float, float] = (1, 0, 0, 0),
+    speeds: Sequence[float] = (1,),
+    exchange: float = 0,
     hours: float = 600,
 ) -> Series:
     """The share of KaiC with a phosphate, at each step.
@@ -120,18 +149,13 @@ def model(
     KaiB `leaves` a ring at one rate in KaiA's shape and another in KaiB's. With None it leaves as
     soon as no KaiC in the ring has s, which was our first rule. KaiA acts on rings that hold KaiB
     only if it `reaches` them. At first, KaiC with each mix of phosphates are as common as `first`
-    says, and none hold KaiB.
+    says, and none hold KaiB. Rings may differ for good: equal shares of them do everything at each
+    of the `speeds`. Rings may also `exchange` KaiC, this many times an hour for each KaiC.
     """
     many = len(RINGS)
-    ready = np.exp(-(COUNTS @ energies))
-    without, added = np.zeros((many, many)), np.zeros((many, many))
-    for ring, ((start, end), (basal, effect)) in itertools.product(RINGS, RATES.items()):
-        if ring[start]:
-            here, there = PLACE[ring], PLACE[after(ring, start, end)]
-            weakened = atp if (start, end) in ADDING else 1
-            for table, rate in ((without, basal), (added, effect * weakened)):
-                table[there, here] += ring[start] * rate
-                table[here, here] -= ring[start] * rate
+    ready = np.exp(-(COUNTS @ energies))[:, None]  # a column for each speed
+    without, added = moves(atp)
+    swaps = swapping() if exchange else None
 
     def change(rings: Series) -> Series:
         alone, held = rings
@@ -139,19 +163,23 @@ def model(
         shapes = 1 + ready + free / HALF
         active = free / HALF / shapes
         moved = binding * ready / shapes * alone - leaving(ready, free, leaves, reaches) * held
-        return np.array(
+        changed: Series = np.array(
             [
                 without @ alone + added @ (active * alone) - moved,
                 without @ held + reaches * (added @ (active * held)) + moved,
             ]
-        )
+        ) * np.array(speeds)
+        if swaps is not None:
+            shares = COUNTS.T @ rings.sum(axis=(0, 2)) / RING
+            changed += exchange * np.tensordot(shares, swaps, 1) @ rings
+        return changed
 
-    rings = np.zeros((2, many))
-    rings[0] = mixture(first)
+    rings = np.zeros((2, many, len(speeds)))
+    rings[0] = mixture(first)[:, None] / len(speeds)
     found = []
     for _ in range(round(hours / STEP)):
         rings = rings + STEP * change(rings + STEP / 2 * change(rings))
-        found.append(1 - COUNTS[:, NONE] @ rings.sum(axis=0) / RING)
+        found.append(1 - COUNTS[:, NONE] @ rings.sum(axis=(0, 2)) / RING)
     return np.array(found)
 
 

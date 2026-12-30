@@ -493,6 +493,28 @@ It has our other fault too: it leaves 4, 5, 9 and 20% with a phosphate at 1, 2, 
 - *Both changes are needed.* With the measured rates, but KaiA kept off, no set runs at 3 µM. The 2014 authors rejected keeping KaiA off for another reason: KaiC with and without KaiB would then differ in their phosphates more than was seen.
 - *If a ring trapped 24 KaiA, not 12,* 70% of sets would run at 4 µM. But 12 was measured, and 40% would then run at 6, where the real clock fades.
 
+**Rings out of step don't explain the depth.** If some rings were high while others were low, the average would never go very low. But the equations follow every kind of ring, so they already count rings that chance puts out of step. They also show why that matters little: rings share KaiA, and after one cycle a ring keeps only about 8% of its lead or lag.
+So I tried what the equations leave out. How much of each real KaiC has isn't known, so these are trials. Each entry is the least and most % with a phosphate, then the sets that run:
+
+| | 1 µM KaiA | 2 µM | 3 µM |
+|---|---:|---:|---:|
+| **Measured** | **16 to 44** | **29 to 62** | **31 to 65** |
+| As it stands | 8 to 53 (57%) | 14 to 64 (55%) | 21 to 58 (15%) |
+| Rings differ in speed for good, by 20% | 10 to 51 (55%) | 16 to 63 (52%) | 25 to 57 (5%) |
+| By 30% | 12 to 49 (48%) | 19 to 61 (48%) | stops |
+| By 50% | 14 to 46 (18%) | 18 to 57 (2%) | stops |
+| Rings exchange KaiC, 0.2 times an hour | 7 to 54 (62%) | 11 to 65 (55%) | 18 to 62 (15%) |
+| 10% of KaiC is stuck with a phosphate | 18 to 59 (55%) | 25 to 68 (50%) | stops |
+| 10% is stuck with, and 30% without | 18 to 44 (38%) | stops | stops |
+
+- *Lasting differences help a little, then stop the clock.* Even 50% isn't enough, and it stops nearly every set by 2 µM. Real rings also [exchange KaiC](https://doi.org/10.1038/nsmb1312), which would even out such differences.
+- *Exchange makes the waves deeper,* because it keeps rings alike.
+- *Stuck KaiC can match one amount of KaiA, but not all three.* The mix that fits 1 µM stops the clock at 2 and 3.
+
+```bash
+uv run python spikes/kai_depth.py
+```
+
 **What is still missing** would have to make the clock faster and its waves shallower.
 
 ```bash

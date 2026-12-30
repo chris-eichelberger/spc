@@ -289,7 +289,7 @@ rhythm comes from particles reacting, it recovers from any start, and it stops w
   it, but with KaiB binding at its measured rate, each KaiC must then trap about 4 KaiA, and in a ring of six there is room for only 2 each. Rings solve that. With energies
   taken from measurements of rings, not from the period, the equations predict about 28 hours (23 to 33), steady for 0.5 to 3 µM of KaiA. A shortage of ATP still stops most below about 60%. How soon KaiB leaves is measured too, not assumed. **Tested 2026-12-30
   against clocks in test tubes, the rings fail in part:** they run about 4 hours slow, their waves are too deep, and most stop with 3 µM of KaiA, where real ones go on to 4 ([comparison](docs/results-since-2009.md#rings-against-real-clocks)). The 2014 paper's own
-  model does go on to 4, but its period was chosen and its waves are too deep as well. Next: find what both lack, before putting rings into the program.
+  model does go on to 4, but its period was chosen and its waves are too deep as well. Rings out of step, rings that exchange KaiC, and stuck KaiC [don't explain the depth](docs/results-since-2009.md#rings-against-real-clocks). Next: find what both lack, before putting rings into the program.
 
 **Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one
 window with a fixed number of particles, as in 2009. Adding enzyme pushed substrate out of the window, so more

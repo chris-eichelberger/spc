@@ -47,6 +47,8 @@ class Rules:
     binding: float = BINDING
     leaves: tuple[float, float] | None = LEAVES
     reaches: bool = True
+    speeds: tuple[float, ...] = (1,)
+    exchange: float = 0
 
 
 OURS = Rules()
@@ -66,6 +68,8 @@ def settled(
         binding=rules.binding,
         leaves=rules.leaves,
         reaches=rules.reaches,
+        speeds=rules.speeds,
+        exchange=rules.exchange,
         hours=400,
     )
     _, _, before, last = np.split(series, 4)
