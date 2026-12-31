@@ -6,7 +6,7 @@ Written 2026-12-26, from a review of `reference/` (Java, 2004–2010).
 the saved experiments. Replace the storage, matching bookkeeping, XML and GUI. Get one compartment
 provably correct first, then build the part that was never demonstrated: many local contexts in parallel.
 
-## Where things stand (2026-12-28)
+## Where things stand (2026-12-30)
 
 Phases 0 to 3 are done. Every program runs and is checked against theory, and the fixed-size window has
 been replaced by a fixed volume. `spc sweep` repeats runs and averages them, and `spc plot` draws either.
@@ -25,7 +25,8 @@ times as long. There is [guidance](docs/configuration.md#how-big-a-place-should-
 
 **Next:** Phase 6, scale, is under way. The engine has been profiled, and a trial ran regions in parallel nearly 10 times as fast on 12 cores.
 There is now a fast engine, 2 to 90 times as fast, which agrees with the readable one and with exact chances. Split over 12 cores
-it gains another 3 to 8 times, so running regions in parallel can wait until a single run is too slow. The phase also takes up Phase 5's open question about storage.
+it gains another 3 to 8 times, so running regions in parallel can wait until a single run is too slow. What remains of the phase is storage for larger populations.
+The protein clock is paused, with [notes on resuming it](docs/research-notes.md#where-to-resume).
 
 ## 1. What the project was
 
@@ -288,8 +289,8 @@ rhythm comes from particles reacting, it recovers from any start, and it stops w
   takes 35 hours, not 24, and the clock stops when ATP is short. The reason for the second is known: here ADP speeds up losing phosphate, which real ADP doesn't. In equations, a better KaiA cures
   it, but with KaiB binding at its measured rate, each KaiC must then trap about 4 KaiA, and in a ring of six there is room for only 2 each. Rings solve that. With energies
   taken from measurements of rings, not from the period, the equations predict about 28 hours (20 to 33), steady for 0.5 to 3 µM of KaiA. Most go on with 50% ATP, but few with 25%, where real clocks do. How soon KaiB joins and leaves is measured too, not assumed, and so is a slow step without KaiA, KaiC's second phosphate. **Tested 2026-12-30
-  against clocks in test tubes, the rings fail in part:** they run with up to 4 µM of KaiA and stop at 6, as real ones do, but their waves are too deep, their period is a little long, and they don't fade with 0.5 µM, as real ones do ([comparison](docs/results-since-2009.md#rings-against-real-clocks)). The 2014 paper's own
-  model does go on to 4, but its period was chosen and its waves are too deep as well. Rings out of step and rings that exchange KaiC [don't explain the depth](docs/results-since-2009.md#rings-against-real-clocks). Nor does KaiC stuck with a phosphate: real KaiC has too little of it. Next: find what both lack, before putting rings into the program.
+  against clocks in test tubes, the rings fail in part:** they run with up to 4 µM of KaiA and stop at 6, as real ones do, but their waves are too deep, their period is a little long, and they don't fade with 0.5 µM, as real ones do, mainly because two slow rates without KaiA are left out ([comparison](docs/results-since-2009.md#rings-against-real-clocks)). The 2014 paper's own
+  model does go on to 4, but its period was chosen and its waves are too deep as well. Rings out of step and rings that exchange KaiC [don't explain the depth](docs/results-since-2009.md#rings-against-real-clocks). Nor does KaiC stuck with a phosphate: real KaiC has too little of it. **Paused there:** a mostly regular rhythm is enough for now. The [research notes](docs/research-notes.md#where-to-resume) say what to try next, before putting rings into the program.
 
 **Reaction rates (done): the simulation now behaves like real chemistry.** Until this phase a tick looked at one
 window with a fixed number of particles, as in 2009. Adding enzyme pushed substrate out of the window, so more

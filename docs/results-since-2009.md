@@ -446,7 +446,7 @@ So KaiB leaves a ring at the first rate for the share of time that it is in KaiA
 I use 0.28, because nothing is then taken out or washed. I first used 0.133, and changed it because of the binding experiments, though I had by then seen that it also gives a better period. More KaiB doesn't make it faster: KaiC must first burn ATP and change shape. Adding that step to the equations hardly changed the clock, so it is left out.
 
 **KaiC gains its second phosphate slowly without KaiA.** The rates of 2007 say that KaiC gains nothing without KaiA. The [2026 preprint](https://doi.org/10.64898/2026.05.03.722537) found that KaiC with the first phosphate gains the second at 0.118 an hour. Refitted here, its points and those of the 2013 paper both fit better with that step, but they disagree on its size.
-The rate at KaiA's full effect is still that of 2007, and ADP slows the step like the others that add phosphate, which is assumed. I had seen what the step does to the clock before I checked those points. The preprint's other three rates without KaiA are at most 0.015, and are left out.
+The rate at KaiA's full effect is still that of 2007, and ADP slows the step like the others that add phosphate, which is assumed and [probably wrong](https://doi.org/10.15252/msb.20199355). I had seen what the step does to the clock before I checked those points. The preprint's other three rates without KaiA are at most 0.015, and are left out. That was a mistake: small as they are, [they matter](#rings-against-real-clocks) when there is little KaiA.
 
 **So the period is a prediction: about 28 hours.** [Real clocks](#rings-against-real-clocks) take about 24. With 80 likely sets of energies:
 
@@ -488,7 +488,7 @@ The rate at KaiA's full effect is still that of 2007, and ADP slows the step lik
 | 6 | fades | stops | 0% | | |
 
 - *With much KaiA it now does what real clocks do.* Most sets run at 4 µM, and none at 6. Without the second phosphate's slow step, only 10% ran at 4.
-- *With little KaiA it doesn't fade.* Nearly all sets run at 0.5 µM, where the real clock fades. This fault got worse with the step: 38% ran before.
+- *With little KaiA it doesn't fade.* Nearly all sets run at 0.5 µM, where the real clock fades. This fault got worse with the step: 38% ran before. The main cause is known: if bare KaiC also gains phosphates without KaiA, at the preprint's 0.0114 and 0.0039 an hour, only 30% of sets run at 0.5 µM, and the waves are shallower. But only that preprint's points ask for those rates, so they aren't built in yet.
 - *The period is a little long.* Our middles are 25 to 29 hours, and the eight measured periods average 24.0, inside the likely range. But that range is 13 to 19 hours wide, so this is a weak test. Both are longest with the least KaiA.
 - *Its waves go too deep,* and with the step a little deeper. In the test tube, more phosphate always remains at the low point.
 - *How soon KaiB joins matters.* At 0.133 an hour the clock takes 1 to 2 hours longer, and only 18% of sets run at 4 µM.
@@ -527,6 +527,9 @@ uv run python spikes/kai_depth.py
 ```
 
 **What is still missing** would have to make the waves shallower, and stop the clock when there is little KaiA.
+
+**A trial that isn't built in mends most of this.** [Hong and others, 2020](https://doi.org/10.15252/msb.20199355), found that a little KaiA does nothing: about the first 0.2 µM, or 0.55 when only 25% of the ATP is left. With such a threshold, half of the preprint's slow rates, and no effect of ADP on steps without KaiA, 30% of sets run at 0.5 µM of KaiA, 82 to 98% at 1 to 4, none at 6, and 70% at 25% ATP.
+The period is then 28 hours at 100, 50 and 25% ATP. The waves stay too deep. But a steeper threshold fits that paper's points better and stops most sets at 1 µM, so the equations wait until its shape is understood. **The clock is paused here;** the [research notes](research-notes.md#where-to-resume) say where to pick it up.
 
 ```bash
 uv run python spikes/kai_periods.py
