@@ -327,6 +327,18 @@ The phosphate costs an ATP, which the program already says it leaves out.
 | Roundness of hexagons and layers | A published theorem (Weinberger 2002), and our measurements, which agree (`spikes/roundness.py`, `tests/test_roundness.py`) | Nothing |
 | Engines | Two, compared with exact chances (`tests/test_agreement.py`) | Nothing outside |
 
+## Sampling a large volume
+
+- *Source:* Smith and Matsoukas 1998, "Constant-number Monte Carlo simulation of population balances", *Chem. Eng. Sci.* 53, 1777 ([doi](https://doi.org/10.1016/S0009-2509(98)00045-1)), and a later paper by Lin, Lee and Matsoukas,
+  "Solution of the population balance equation using constant-number Monte Carlo". **search** only: a search engine's summary. By it, they shrink or grow the simulated volume to hold a constant number of particles, and the
+  error goes as one over the square root of that number. Ours was worked out before finding them. Read one before citing it for more.
+- *Difference:* theirs also grows the volume back when particles disappear. Ours only shrinks it. Copying particles would add no information, but might stop later noise from growing. Not tried.
+- *Our choices:* going down to half of the cap, so that thinning is rare; and taking particles at even steps from a line sorted by kind, not each by chance, so every kind keeps its share within one
+  particle. Both are right on average, and even steps add less noise.
+- *False alarm:* 32 NAND runs with a cap of 2,000 averaged 0.612, 2.2 standard errors low. 400 runs with new seeds gave 0.6182 +/- 0.0007, against 0.6180.
+- *Not kept:* the script that measured memory for shared subtrees. It compared the nodes of every known particle by identity and by value.
+- *Open:* sampling places that keep their contents. Leaving out particles would change concentrations, and leaving out places would change distances.
+
 ## Finding older work
 
 Programs that were replaced are still in git: the 2009 emulation (last in `ebd8164`), the harmonic oscillator (`3b479e2`), the square grid (`e55f1d7`) and the clock

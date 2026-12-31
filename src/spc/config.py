@@ -151,6 +151,7 @@ class Config(_Section):
     space: SpaceSettings | None = None
     seed: Annotated[int, Field(ge=0)] | None = None
     engine: Literal["fast", "reference"] = "fast"
+    sample: Annotated[int, Field(ge=1)] | None = None
     constants: dict[ConstantName, Constant] = {}
     infuse: Annotated[list[Infusion], Field(min_length=1)]
     conserve_mass: bool = False
@@ -181,6 +182,17 @@ class Config(_Section):
     def _light_is_used(self) -> Self:
         if self.light and not self.conserve_energy:
             raise ValueError("'light' has no effect unless 'conserve_energy' is true")
+        return self
+
+    @model_validator(mode="after")
+    def _can_be_sampled(self) -> Self:
+        if self.sample is not None:
+            if self.space is not None:
+                raise ValueError("'sample' needs a well-mixed volume, so it can't be with 'space'")
+            if self.engine != "fast":
+                raise ValueError("'sample' needs the fast engine")
+            if self.sample > self.limits.particles:
+                raise ValueError("'sample' cannot be more than 'limits.particles'")
         return self
 
     @model_validator(mode="after")
@@ -216,16 +228,17 @@ def parse_config(text: str) -> Config:
 
 
 def with_setting(config: Config, name: str, value: int) -> Config:
-    """A copy with one constant, or `places`, changed."""
+    """A copy with one constant, or `places` or `sample`, changed."""
     data = config.model_dump()
-    if name == "places" and name in config.constants:
-        raise ConfigError("places is both a setting and a constant here; rename the constant")
-    if name == "places":
-        data["places"] = value
+    settings = ("places", "sample")
+    if name in settings and name in config.constants:
+        raise ConfigError(f"{name} is both a setting and a constant here; rename the constant")
+    if name in settings:
+        data[name] = value
     elif name in config.constants:
         data["constants"] = config.constants | {name: value}
     else:
-        known = ", ".join(["places", *config.constants])
+        known = ", ".join([*settings, *config.constants])
         raise ConfigError(f"{name} is not something that can be changed here; choose from {known}")
     try:
         return Config.model_validate(data)

@@ -10,6 +10,10 @@ In a tick:
      `Compartment` the first time, then remembered.
 
 `Compartment` is the readable reference. `tests/test_agreement.py` compares the two.
+
+A volume with too many particles to hold can be sampled. Whenever more than `sample` are present, a
+random share of them is kept, and the same share of the places. Particles are as crowded as before,
+so they meet as often, and the rest of the volume is assumed to do the same as the kept part.
 """
 
 import random
@@ -182,8 +186,14 @@ class FastCompartment:
         *,
         conserve_energy: bool = False,
         light: int = 0,
+        sample: int | None = None,
     ) -> None:
-        """`space` says how places are arranged. Its stores are not used."""
+        """`space` says how places are arranged. Its stores are not used.
+
+        `sample` is the most particles to keep. What is measured is then an estimate for them all.
+        """
+        if sample is not None and isinstance(space, Connected):
+            raise ValueError("only a well-mixed volume can be sampled")
         self.rules = rules
         self.limits = limits or Limits()
         self.masses = masses
@@ -192,7 +202,9 @@ class FastCompartment:
         self.absorbed = 0
         self.heat = 0
         self.cut_short: Counter[str] = Counter()
-        self.places = space.places
+        self.sample = sample
+        self.all_places = space.places
+        self.places = space.places  # those that are kept
         self._rng = random.Random(seed)
         self._numbers = np.random.default_rng(seed)
         self._kind: Whole = np.zeros(0, dtype=np.int64)
@@ -224,7 +236,17 @@ class FastCompartment:
 
     @property
     def total(self) -> int:
+        """How many particles are kept."""
         return len(self._kind)
+
+    @property
+    def scale(self) -> float:
+        """How many particles each one stands for."""
+        return self.all_places / self.places
+
+    def estimate(self, amount: int) -> int:
+        """What an amount in the places that are kept comes to in them all."""
+        return (2 * amount * self.all_places + self.places) // (2 * self.places)
 
     @property
     def store(self) -> Present:
@@ -237,6 +259,11 @@ class FastCompartment:
         """Put each copy in one of these places at random, or in any place."""
         if problem := complaint(particle, self.limits):
             raise LimitReached(problem)
+        if self.sample is not None:
+            expected = self.total + copies * self.places / self.all_places
+            if expected > self.sample:
+                self._thin(expected)
+            copies = self._share(copies, self.places, self.all_places)
         if self.total + copies > self.limits.particles:
             raise LimitReached(crowded(particle, self.limits))
         chosen: Whole = self._numbers.integers(
@@ -262,6 +289,34 @@ class FastCompartment:
             kinds = kinds[chosen[self._place]]
         found = np.bincount(kinds, minlength=len(self._proteins)).tolist()
         return {p: n for p, n in zip(self._proteins, found, strict=True) if n}
+
+    # --- sampling ------------------------------------------------------------------------------
+
+    def _share(self, amount: int, part: int, whole: int) -> int:
+        """This share of an amount, rounded up or down at random so that it is right on average."""
+        share, left = divmod(amount * part, whole)
+        return share + (left > 0 and self._rng.randrange(whole) < left)
+
+    def _thin(self, expected: float) -> None:
+        """Keep a share of the places and of the particles, to make room for this many."""
+        assert self.sample is not None
+        places = int(self.places * self.sample / (2 * expected))
+        if places == 0:
+            raise LimitReached(
+                f"a sample of {self.sample:,} is too small: it would leave less than one place"
+            )
+        keep = self._share(self.total, places, self.places)
+        self.places = places
+        if keep:
+            # Line up the particles by kind, with the kinds in random order, and take one at each
+            # step. All are equally likely to be kept, and each kind keeps its share, within 1.
+            rank = self._numbers.permutation(len(self._proteins))
+            line = np.argsort(rank[self._kind], kind="stable")
+            steps = (np.arange(keep) + self._numbers.random()) * (self.total / keep)
+            self._kind = self._kind[line[np.minimum(steps.astype(np.int64), self.total - 1)]]
+        else:
+            self._kind = self._kind[:0]
+        self._place = self._numbers.integers(places, size=keep)
 
     # --- kinds of particle ---------------------------------------------------------------------
 
@@ -387,7 +442,10 @@ class FastCompartment:
         """
         self._tidy()
         self._move()
-        return Turns(self).take()
+        reactions = Turns(self).take()
+        if self.sample is not None and self.total > self.sample:
+            self._thin(self.total)
+        return reactions
 
     def _move(self) -> None:
         if self._space is None:
@@ -436,6 +494,7 @@ class Turns:
         self.state = state
         self.rng = state._rng
         self.reactions: Counter[str] = Counter()
+        self.heat = 0
         self.gone: list[int] = []  # particles that are used up
         self.made: list[int] = []  # kinds of new ones, and where they are
         self.where: list[int] = []
@@ -460,8 +519,14 @@ class Turns:
             self._take_turn(turn, kind, place, position)
         if state.light:
             self._shine()
+        state.heat += self._everywhere(self.heat)
+        reactions = Counter({name: self._everywhere(n) for name, n in self.reactions.items()})
         self._apply()
-        return self.reactions
+        return reactions
+
+    def _everywhere(self, amount: int) -> int:
+        """What happened in the places that are kept, for all of them. Right on average."""
+        return self.state._share(amount, self.state.all_places, self.state.places)
 
     # --- choosing who takes a turn, and laying out what they might bind ------------------------
 
@@ -685,7 +750,7 @@ class Turns:
         if made.spares < 0:
             self.made += [state._numbered[SPARE]] * -made.spares
         self.where += [place] * (len(self.made) - len(self.where))
-        state.heat += made.heat
+        self.heat += made.heat
         if made.is_reaction:
             self.reactions[rule.name] += 1
         return True
@@ -803,13 +868,14 @@ class Turns:
         springs = np.flatnonzero(slack)
         springs = springs[np.argsort(state._place[springs])]
         places = state._place[springs]
+        light = state._share(state.light, state.places, state.all_places)
         packets = np.bincount(
-            state._numbers.integers(state.places, size=state.light), minlength=state.places
+            state._numbers.integers(state.places, size=light), minlength=state.places
         )
         turn = np.arange(len(springs)) - np.searchsorted(places, places)  # 0, 1, ... in each place
         wound = springs[turn < packets[places]]
         state._kind[wound] = state._numbered[WOUND]
-        state.absorbed += len(wound)
+        state.absorbed += self._everywhere(len(wound))
 
     def _apply(self) -> None:
         """Make every change. New particles take the rows of old ones, as far as they go."""
@@ -857,7 +923,7 @@ def _consumed(rule: Rule, bound: Sequence[int], picks: Sequence[int]) -> list[in
 
 
 class Present:
-    """What can be measured, everywhere or in some places."""
+    """What can be measured, everywhere or in some places. From a sample, these are estimates."""
 
     def __init__(self, state: FastCompartment, places: Sequence[int] | None = None) -> None:
         self._state = state
@@ -866,18 +932,21 @@ class Present:
     @property
     def total(self) -> int:
         if self._places is None:
-            return self._state.total
-        return sum(self._state.counts(self._places).values())
+            return self._state.estimate(self._state.total)
+        return self._state.estimate(sum(self._state.counts(self._places).values()))
 
     def count(self, fits: Callable[[Protein], bool]) -> int:
-        return sum(n for p, n in self._state.counts(self._places).items() if fits(p))
+        found = self._state.counts(self._places)
+        return self._state.estimate(sum(n for p, n in found.items() if fits(p)))
 
     def minimum(self, value: Callable[[Protein], int | None]) -> int | None:
         found = map(value, self._state.counts(self._places))
         return min((v for v in found if v is not None), default=None)
 
     def sum(self, value: Callable[[Protein], int | None]) -> int:
-        return sum((value(p) or 0) * n for p, n in self._state.counts(self._places).items())
+        found = self._state.counts(self._places)
+        return self._state.estimate(sum((value(p) or 0) * n for p, n in found.items()))
 
     def largest(self, limit: int) -> list[tuple[Protein, int]]:
-        return Counter(self._state.counts(self._places)).most_common(limit)
+        found = Counter(self._state.counts(self._places)).most_common(limit)
+        return [(p, self._state.estimate(n)) for p, n in found]

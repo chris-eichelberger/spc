@@ -23,9 +23,10 @@ them as theory predicts. Membranes let only some of them through, and channels i
 cells, and NAND against NOR, behave as derived. TSP still finds its answer with its enzymes split across regions, but takes about 20
 times as long. There is [guidance](docs/configuration.md#how-big-a-place-should-be) on how big a place should be.
 
-**Next:** Phase 6, scale, is under way. The engine has been profiled, and a trial ran regions in parallel nearly 10 times as fast on 12 cores.
+Phase 6, scale, is done too. The engine has been profiled, and a trial ran regions in parallel nearly 10 times as fast on 12 cores.
 There is now a fast engine, 2 to 90 times as fast, which agrees with the readable one and with exact chances. Split over 12 cores
-it gains another 3 to 8 times, so running regions in parallel can wait until a single run is too slow. What remains of the phase is storage for larger populations.
+it gains another 3 to 8 times, so running regions in parallel can wait until a single run is too slow. A population too large to hold can be
+[sampled](#storage-for-larger-populations). Phase 7 is research, to pick by interest.
 The protein clock is paused, with [notes on resuming it](docs/research-notes.md#where-to-resume).
 
 ## 1. What the project was
@@ -213,7 +214,7 @@ storage behind it can be swapped per run:
 | Version | Loses | Phase |
 |---|---|---|
 | **Exact counts**: one entry and a count per species | Nothing | 2 |
-| **Shared subtrees**: repeated parts stored once | Nothing | 6 |
+| **Shared subtrees**: repeated parts stored once | Nothing | 6, measured and dropped |
 | **Capped random sample**: fixed memory, each kept particle stands for many | Rare species; error can be estimated and shrinks as the cap rises | 6 |
 | **N-grams / tree-aware statistics** | Links between distant parts; invents particles that never existed | 7, experiment |
 
@@ -740,7 +741,7 @@ radius ([`spikes/roundness.py`](spikes/roundness.py)):
 It also prepares Phase 6: only particles that cross between regions need communication, where today
 every particle may go anywhere.
 
-### Phase 6: Scale
+### Phase 6: Scale (done)
 Profiled first (2026-12-28), which changed the order. Steps, most useful first:
 
 1. *Skip work that can't matter, and look up what has been worked out before (done).* This is the fast engine below. The interpreter stays, as the
@@ -786,7 +787,7 @@ now the default. On one core, over up to 400 ticks, in ms per tick:
 - Conditions such as `x == 1 and chance(1, 3)` were worked out afresh in every turn. Since 2026-12-30 the first part is settled in advance, which made
   `kai` 16 times as fast.
 - Arrow was considered too, but its arrays are made to be read, not changed in every tick.
-- The fast engine keeps its own exact counts and ignores the [storage interface](#storage), so a capped sample would need its own version there.
+- The fast engine keeps its own exact counts and ignores the [storage interface](#storage), so the [capped sample](#storage-for-larger-populations) is built into it directly.
 
 **Do the engines agree?** Neither was taken to be right. [`tests/exact.py`](tests/exact.py) is a third calculation, written from the language guide,
 that lists every order of turns and every choice for a few particles, so it can say which engine is wrong. It uses no code of theirs for matching,
@@ -841,11 +842,39 @@ regions, or grows with them. Speedup is in work per second, against the unsplit 
 - *Not built in,* as sweeps already use every core and a single run is seldom slow now. It would still need membranes, light, limits on the whole population,
   and observers.
 
-Also add the two larger-scale storage versions: shared subtrees, then the capped random sample.
+#### Storage for larger populations
+
+Done 2026-12-30. The plan was to store shared subtrees once, then to add the capped random sample.
+
+**Shared subtrees: dropped.** In TSP with 5 to 30 cities, after 20 to 40 ticks, trees take at most 15% of the memory, and sharing equal parts would save about half of
+that. Most memory goes on remembered results, 50 to 76%, which already have a limit. New particles also reuse the parts they were made from.
+
+**The capped sample: built,** as [`sample`](docs/configuration.md#sampling-a-large-volume) in the fast engine. It keeps a share of the particles and the same share
+of the places, so concentrations don't change and rates follow without any correction. Measured with [`spikes/sampling.py`](spikes/sampling.py):
+
+- *It holds its limit.* TSP with twelve cities and a cap of 20,000 took 5 MB at most, whether it stood for 40,000 particles or 400 million.
+- *The error is as derived.* In NAND, the share of ones varies between runs by 0.43 to 0.46 divided by the square root of the particles kept, whether 249 or
+  all 15,000. The averages were 0.617 to 0.620, against 0.618.
+- *Rare things are lost, as derived.* A kind with n copies, of which a share s is kept, is lost with chance 1 - n x s, or never if that is below 0.
+
+| Cap | Predation, 49,000 particles: both last 1,000 ticks | | Cap | TSP, eight cities, 21,000 particles: best tour found | Average tour, longer than the best by |
+|---:|---:|---|---:|---:|---:|
+| none | 36 of 36 | | none | 25 of 108 | 3.3% |
+| 20,000 | 36 | | 10,000 | 11 | 5.7% |
+| 10,000 | 36 | | 5,000 | 11 | 7.9% |
+| 5,000 | 32 | | 2,500 | 2 | 10.7% |
+| 2,500 | 20 | | 1,250 | 2 | 14.0% |
+| 1,250 | 7 | | 600 | 1 | 22.1% |
+
+So a sample suits averages, not a search for one rare best answer. Even the whole TSP run finds the best of eight cities only a quarter of the time in 60 ticks.
+
+**It is a smaller volume, nothing more.** For a well-mixed run whose size is known, fewer places and copies do the same. So in a well-mixed volume, more
+particles add precision and rarer events, but not new behaviour. Places that keep their contents can't be sampled this way.
+
 **Done when** there is a measured scaling curve: work per second against places and cores. That is
 the first real evidence for or against separability. The capped sample must also hold its memory limit,
 with its error against exact storage measured at several caps, including how often it loses a rare best
-answer.
+answer. Both hold: the curves are above, under regions, and the cap is measured here.
 
 **Measured earlier.** Three things limited how fast programs settle:
 

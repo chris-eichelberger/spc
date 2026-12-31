@@ -34,6 +34,7 @@ A run is described by a JSON file, which names a file of enzymes written in the
 | `conserve_energy`, `light` | Optional. [Only light can add energy](#conserving-energy). |
 | `space` | Optional. [Places that keep their contents](#places-that-keep-their-contents), and how particles move between them. |
 | `limits` | Optional, described below. |
+| `sample` | Optional. The most particles to keep. [Each then stands for many](#sampling-a-large-volume). |
 | `engine` | Optional: `fast`, the default, or `reference`. See [below](#two-engines). |
 
 Unknown settings, wrong types and mistakes in particles or patterns are reported before the run starts.
@@ -77,6 +78,23 @@ A reaction that needs three scarce particles is much slower, as all three must l
 do so once in V² ticks. Fewer places make programs with such reactions finish sooner. To make a run larger at
 the same speed, multiply `places` and every `copies` by the same number; only the last few particles to
 react will then take longer to meet.
+
+### Sampling a large volume
+
+With `"sample": 100000`, a run never keeps more than that many particles from one tick to the next, however many there should be. When there are
+more, it keeps a random share of the particles and the same share of the `places`, which leaves the sample about half full.
+
+This works because particles are as crowded as before, so they react as often. The places that are kept stand for the ones that aren't. Counts, sums and
+reactions are multiplied to give estimates for the whole volume, and `summary.json` says how many particles each one stands for.
+
+- *Error.* It falls as one over the square root of the particles kept: four times the sample halves it. To check a program, compare a few values:
+  [`spc sweep`](sweeps.md) can vary `sample`.
+- *Rare particles get lost.* If each particle stands for 100, a kind with 5 copies is lost 95% of the time. A lost kind can't come back unless a reaction
+  makes it. So a `minimum` may miss the best answer, and a population that is sometimes small may die out when it shouldn't.
+- *A sample is a smaller volume,* and nothing more. If you know from the start how large a run will be, fewer `places` and `copies` do the same.
+  It helps when a population grows by an unknown amount, and it gives results for the volume you meant.
+- *Mass and energy* balance in every reaction, but totals are estimates, so they balance only on average.
+- It needs the fast engine and a well-mixed volume, not `space`. `limits.particles` still applies, to the particles that are kept.
 
 ## Places that keep their contents
 

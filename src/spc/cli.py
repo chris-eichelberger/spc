@@ -160,6 +160,11 @@ def run_command(args: argparse.Namespace) -> int:
     print(f"\nSaved in {folder}")
     if args.plot:
         _plot(folder)
+    if sample := summary["sample"]:
+        print(
+            f"\nThese are estimates from a sample: {sample['particles']:,} particles in "
+            f"{sample['places']:,} places, each standing for {sample['each_stands_for']:,.3g}."
+        )
     _warn_if_cut_short(summary["searches_cut_short"], config.limits.tries)
     if summary["stopped"] == FINISHED:
         return 0

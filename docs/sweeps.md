@@ -6,7 +6,7 @@ One run shows what happened once. A sweep repeats it with different seeds and av
 uv run spc sweep programs/predation.json --runs 20
 ```
 
-It can also try several values of one constant, or of `places`:
+It can also try several values of one constant, or of `places` or `sample`:
 
 ```bash
 uv run spc sweep programs/nand_cofactor.json --vary cofactor=0:2000:500
@@ -17,7 +17,7 @@ uv run spc sweep programs/fibonacci.json --vary places=3,5,10
 |---|---|
 | `--runs` | Runs for each value, at least 2. The default is 20. |
 | `--vary` | `name=1,2,5`, or `name=0:100:10` for start, stop and step, with both ends included. |
-| `--set` | Change a constant or `places` for every run, as in `--set enzyme=500`. Also works with `spc run`. |
+| `--set` | Change a constant, `places` or `sample` for every run, as in `--set enzyme=500`. Also works with `spc run`. |
 | `--jobs` | How many to run at once. Results don't depend on it. |
 | `--seed`, `--ticks`, `--out` | As for `spc run`. The seed is the first one; each run takes the next. |
 

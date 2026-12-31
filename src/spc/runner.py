@@ -41,6 +41,14 @@ class EnergyChange(TypedDict):
     heat: int
 
 
+class Sample(TypedDict):
+    """What was kept at the end, if the run was sampled. Amounts are then estimates."""
+
+    particles: int
+    places: int
+    each_stands_for: float
+
+
 class Summary(TypedDict):
     """What `summary.json` holds."""
 
@@ -49,6 +57,7 @@ class Summary(TypedDict):
     seconds: float
     seed: int | None
     particles: int
+    sample: Sample | None
     mass: Change | None  # None if the run doesn't conserve mass
     energy: EnergyChange | None  # None if the run doesn't conserve energy
     reactions: dict[str, int]
@@ -152,7 +161,14 @@ class Simulation:
         energy = config.conserve_energy
         if config.engine == "fast":
             return FastCompartment(
-                self.rules, space, config.seed, limits, masses, conserve_energy=energy, light=light
+                self.rules,
+                space,
+                config.seed,
+                limits,
+                masses,
+                conserve_energy=energy,
+                light=light,
+                sample=config.sample,
             )
         rng = random.Random(config.seed)
         return Compartment(
@@ -235,6 +251,17 @@ class Simulation:
     @property
     def store(self) -> Contents:
         return self.compartment.store
+
+    @property
+    def sample(self) -> Sample | None:
+        kept = self.compartment
+        if self.config.sample is None or not isinstance(kept, FastCompartment):
+            return None
+        return {
+            "particles": kept.total,
+            "places": kept.places,
+            "each_stands_for": round(kept.scale, 3),
+        }
 
     @property
     def mass(self) -> int | None:
@@ -324,6 +351,7 @@ def run_to_folder(simulation: Simulation, folder: Path) -> Summary:
         "seconds": round(time.perf_counter() - start, 3),
         "seed": simulation.config.seed,
         "particles": simulation.store.total,
+        "sample": simulation.sample,
         "mass": None if mass is None else {"first": mass, "last": simulation.mass},
         "energy": energy_change,
         "reactions": {name: simulation.reactions[name] for name in simulation.rules},
